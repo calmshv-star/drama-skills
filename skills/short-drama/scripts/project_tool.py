@@ -69,7 +69,8 @@ _RU_HEADINGS = {
     "Исключённые кадры": "未采用镜头",
     "Обязательно исправить": "必须改",
     "Желательно исправить": "建议改",
-    "Можно улучшить": "可以更好"
+    "Можно улучшить": "可以更好",
+    "Утраченные зацепки": "被删的强钩子"
 }
 _RU_FIELDS = {
     "Формат": "制作形态",
@@ -127,7 +128,19 @@ _RU_FIELDS = {
     "Где": "在哪",
     "Что видно": "看到了什么",
     "Почему исправить": "为什么要改",
-    "Как исправить": "改成什么样"
+    "Как исправить": "改成什么样",
+    "Вердикт": "结论",
+    "Вид проверки": "复核方式",
+    "Правило": "规则",
+    "Место": "位置",
+    "Наблюдение": "证据",
+    "Последствия": "影响",
+    "Что изменить": "修改要求",
+    "Область": "范围",
+    "Персонажи": "人物",
+    "Постоянная обстановка": "固定陈设",
+    "Зерно": "颗粒",
+    "Стык планов": "接镜匹配"
 }
 _RU_VALUES = {
     "нет": "无",
@@ -154,7 +167,8 @@ _RU_OPTIONS = {
     "Фраза": "锁定词",
     "За кадром": "画外",
     "Причина": "理由",
-    "Нужен референс": "待补参考图"
+    "Нужен референс": "待补参考图",
+    "Персонаж": "角色"
 }
 _RU_ROLES = {
     "внешность": "外貌",
@@ -210,6 +224,32 @@ def _ru_reference(value: str) -> str:
     return re.sub(r"）[;；]\s*(?=人物|造型|道具|地点)", "）；", value)
 
 
+_RU_STYLES = {
+    "Титр": "字卡", "Карточка": "卡片", "Метка": "角标", "Система": "系统面板", "Задание": "任务面板"
+}
+
+
+def _ru_edit_option(label: str, value: str) -> str:
+    if label == "画面文字":
+        return re.sub(
+            r"^([\d.]+\s*[-–—~]\s*[\d.]+\s+)(Титр|Карточка|Метка|Система|Задание)(?=\s)",
+            lambda m: m[1] + _RU_STYLES[m[2]], value,
+        )
+    if label == "运镜":
+        return re.sub(r"^(наезд|отъезд|вправо|влево|вверх|вниз)(?=\s|\d)",
+                      lambda m: _RU_VALUES[m[1].casefold()], value, flags=re.I)
+    if label in {"音效", "配音", "环境声", "配乐", "声音"}:
+        value = re.sub(r"^оставить оригинал(?=$|\s|[;(])", "保留原声", value, flags=re.I)
+        value = re.sub(r"([(;；])\s*Усиление\s*:", r"\1增益:", value, flags=re.I)
+        value = re.sub(r"([(;；])\s*Начало\s*:", r"\1起点:", value, flags=re.I)
+        return re.sub(r"([(;；])\s*Наложение звука(?=[);；])", r"\1叠音", value, flags=re.I)
+    if label == "字幕":
+        return re.sub(r"\s*\(Акцент:\s*([^()]+)\)$", r"（重点：\1）", value, flags=re.I)
+    if label in {"未采用镜头", "未拍场次"}:
+        return re.sub(r"\s*\(Причина:\s*([^()]+)\)", r"（理由：\1）", value)
+    return value
+
+
 def _ru_line(line: str, *, script: bool) -> str:
     if line.startswith("##"):
         if script:
@@ -236,6 +276,7 @@ def _ru_line(line: str, *, script: bool) -> str:
         value = _ru_reference(value)
     if label in {"时长", "成片目标时长"}:
         value = re.sub(r"(?<=\d)\s*с(?:ек\.?)?$", "s", value)
+    value = _ru_edit_option(label, value)
     return field[1] + label + (field[3] or "") + field[4] + "：" + value
 
 
@@ -671,12 +712,14 @@ def initialize_project(
     title: str,
     language: str,
     aspect_ratio: str,
-    prompt_language: str = DEFAULT_PROMPT_LANGUAGE,
+    prompt_language: str | None = None,
     episode_count: int | None = None,
     target_seconds_per_episode: float | None = None,
     suite_root: Path | None = None,
 ) -> dict[str, Any]:
     language = normalize_language_tag(language, field="language")
+    if prompt_language is None:
+        prompt_language = language if language.casefold().split("-")[0] == "ru" else DEFAULT_PROMPT_LANGUAGE
     prompt_language = normalize_language_tag(prompt_language, field="prompt_language")
     if not isinstance(aspect_ratio, str) or not re.fullmatch(
         r"[1-9][0-9]*:[1-9][0-9]*", aspect_ratio.strip()
@@ -2650,7 +2693,7 @@ def scaffold_episode(
     except FileNotFoundError:
         initialize_project(
             path,
-            title=(title or "").strip() or "未命名短剧",
+            title=(title or "").strip(),
             language=language,
             aspect_ratio="9:16",
             suite_root=suite_root,
@@ -3262,7 +3305,7 @@ def build_parser() -> argparse.ArgumentParser:
     init.add_argument("path")
     init.add_argument("--title", required=True)
     init.add_argument("--language", default="ru-RU")
-    init.add_argument("--prompt-language", default=DEFAULT_PROMPT_LANGUAGE)
+    init.add_argument("--prompt-language")
     init.add_argument("--aspect-ratio", default="9:16")
     init.add_argument("--episode-count", type=int)
     init.add_argument("--target-seconds", type=float, dest="target_seconds_per_episode")

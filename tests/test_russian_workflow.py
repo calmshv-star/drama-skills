@@ -128,3 +128,39 @@ class RussianWorkflowTests(unittest.TestCase):
             "Промпты изображений: IMG-SUIT) · Фраза: жёлтая ветровка", "Визуальные настройки.md"
         )
         self.assertIsNotNone(checker.LOCK_RE.fullmatch(lock))
+
+    def test_review_and_overlay_fields(self) -> None:
+        views = load("short-drama", "creator_views")
+        review = views.check.ru_document(
+            "# EP001\n- Вердикт: REVISE\n\n## Blocker · REV-001 · Неверная ось\n"
+            "- Место: SHOT-EP001-001\n- Наблюдение: Руки поменялись.\n"
+            "- Последствия: Жест прерывается.\n- Что изменить: Вернуть исходный ракурс.\n",
+            "EP001-Проверка.md",
+        )
+        parsed = views.parse_review(review)
+        self.assertEqual(parsed["verdictKind"], "revise")
+        self.assertEqual(parsed["findings"][0]["targets"], ["SHOT-EP001-001"])
+        self.assertEqual(parsed["findings"][0]["evidence"], "Руки поменялись.")
+        editing = load("short-drama-edit", "edit_tool")
+        with tempfile.TemporaryDirectory() as work:
+            listing = Path(work) / "Монтажный лист.md"
+            listing.write_text(
+                (EPISODE / listing.name).read_text(encoding="utf-8")
+                + "- Текст на экране: 0.1-1.0 Титр 07:10\n- Камера: статичная\n",
+                encoding="utf-8",
+            )
+            # Движение камеры относится только к неподвижным изображениям.
+            with self.assertRaises(editing.EditError):
+                editing.parse_cut_list(listing)
+            listing.write_text(listing.read_text(encoding="utf-8").split("- Камера:")[0], encoding="utf-8")
+            self.assertTrue(editing.parse_cut_list(listing)[1])
+
+    def test_ru_default_and_model_override(self) -> None:
+        tool = load("short-drama", "project_tool")
+        for override in (None, "en"):
+            with tempfile.TemporaryDirectory() as work:
+                kwargs = {"prompt_language": override} if override else {}
+                result = tool.initialize_project(
+                    Path(work), title="Серия", language="ru-RU", aspect_ratio="9:16", **kwargs
+                )
+                self.assertEqual(result["project"]["format"]["prompt_language"], override or "ru-RU")

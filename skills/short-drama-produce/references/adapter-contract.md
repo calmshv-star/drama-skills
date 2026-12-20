@@ -13,7 +13,7 @@
   "source": "Серии/EP001/Промпты видео.md",
   "source_entry": "MOTION-EP001-001",
   "outputs": ["Серии/EP001/production/video/SHOT-EP001-001.mp4"],
-  "parameters": {"duration": 5, "ratio": "9:16", "prompt_language": "zh-CN"},
+  "parameters": {"duration": 5, "ratio": "9:16", "prompt_language": "ru-RU"},
   "overwrite": false
 }
 ```
