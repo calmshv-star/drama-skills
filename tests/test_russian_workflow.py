@@ -164,3 +164,15 @@ class RussianWorkflowTests(unittest.TestCase):
                     Path(work), title="Серия", language="ru-RU", aspect_ratio="9:16", **kwargs
                 )
                 self.assertEqual(result["project"]["format"]["prompt_language"], override or "ru-RU")
+
+    def test_editing_template_and_picture_controls(self) -> None:
+        editing = load("short-drama-edit", "edit_tool")
+        template = ROOT / "skills/short-drama-edit/assets/Монтажный-лист.md"
+        with tempfile.TemporaryDirectory() as work:
+            listing = Path(work) / "Монтажный лист.md"
+            data = template.read_text(encoding="utf-8")
+            data = data.replace("- Вход: 0.60", "- Изображение: Яркость +0.06; Температура -6\n- Вход: 0.60")
+            listing.write_text(data, encoding="utf-8")
+            _, cuts, notes = editing.parse_cut_list(listing)
+            self.assertEqual(len(cuts), 3)
+            self.assertFalse(editing._malformed_unused(notes))

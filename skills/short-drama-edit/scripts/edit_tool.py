@@ -232,15 +232,28 @@ _RU_STYLES = {
 
 
 def _ru_edit_option(label: str, value: str) -> str:
+    if label == "画面":
+        if value.casefold() == "без коррекции":
+            return "不校"
+        if value.casefold() == "нет":
+            return "无"
+        keys = {"Яркость": "亮度", "Насыщенность": "饱和", "Температура": "色温"}
+        return re.sub(r"\b(Яркость|Насыщенность|Температура)\b", lambda m: keys[m[1]], value)
     if label == "画面文字":
+        value = re.sub(r"\(Отсчёт:\s*продолжить\)$", "(倒计时:接续)", value)
+        value = value.replace("(Отсчёт:", "(倒计时:")
+        for rare, code in (("легендарный", "传说"), ("эпический", "史诗"), ("редкий", "稀有")):
+            value = value.replace("(" + rare + ")", "(" + code + ")")
         return re.sub(
             r"^([\d.]+\s*[-–—~]\s*[\d.]+\s+)(Титр|Карточка|Метка|Система|Задание)(?=\s)",
             lambda m: m[1] + _RU_STYLES[m[2]], value,
         )
     if label == "运镜":
+        value = value.replace("%/с", "%/秒")
         return re.sub(r"^(наезд|отъезд|вправо|влево|вверх|вниз)(?=\s|\d)",
                       lambda m: _RU_VALUES[m[1].casefold()], value, flags=re.I)
     if label in {"音效", "配音", "环境声", "配乐", "声音"}:
+        value = re.sub(r"^([0-9.]+ +)нет$", r"\1无", value)
         value = re.sub(r"^оставить оригинал(?=$|\s|[;(])", "保留原声", value, flags=re.I)
         value = re.sub(r"([(;；])\s*Усиление\s*:", r"\1增益:", value, flags=re.I)
         value = re.sub(r"([(;；])\s*Начало\s*:", r"\1起点:", value, flags=re.I)
@@ -284,6 +297,8 @@ def _ru_line(line: str, *, script: bool) -> str:
 
 def ru_document(text: str, name: str) -> str:
     """Разобрать служебные поля в памяти. Реплики и цитаты промптов остаются авторскими."""
+    if name == "Монтажный-лист.md":
+        name = "Монтажный лист.md"
     if name not in RU_CANONICAL and not name.endswith("-Проверка.md"):
         return text
     script = name == "Сценарий.md"
