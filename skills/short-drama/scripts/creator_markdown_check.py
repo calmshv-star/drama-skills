@@ -1395,8 +1395,11 @@ def _glued_id_headings(document: str, name: str, errors: list[str]) -> None:
     for match in ID_HEADING_START_RE.finditer(document):
         rest = match.group(2)
         if rest and rest[0] not in " \t\u3000·":
-            errors.append(
-                f"{name}: 标题里的 ID 后面要空一格或接 ·，否则读不出 ID: {_excerpt(match.group(0))}"
+            _report(
+                errors,
+                "{}: 标题里的 ID 后面要空一格或接 ·，否则读不出 ID: {}",
+                "{}: после ID в заголовке требуется пробел или знак ·. Не удалось прочитать ID в строке {}",
+                name, _excerpt(match.group(0)),
             )
 
 
@@ -1462,9 +1465,11 @@ def _fields(section: str, *, owner: str, errors: list[str]) -> dict[str, str]:
     pairs = FIELD_LINE_RE.findall(section)
     for line in BRACKETED_KEY_LINE_RE.finditer(section):
         if line.group(1) in READ_FIELDS:
-            errors.append(
-                f"{owner}: 字段名「{line.group(1)}」后面不能带括注，这一行没有被读成字段，"
-                "把括注移到冒号后面: " + _excerpt(line.group(0).strip())
+            _report(
+                errors,
+                "{}: 字段名「{}」后面不能带括注，这一行没有被读成字段，把括注移到冒号后面: {}",
+                "{}: перенесите пояснение в скобках после двоеточия. Поле «{}» не распознано в строке {}",
+                owner, line.group(1), _excerpt(line.group(0).strip()),
             )
     fields: dict[str, str] = {}
     for key, value in pairs:
@@ -1473,7 +1478,12 @@ def _fields(section: str, *, owner: str, errors: list[str]) -> dict[str, str]:
         # so the author got "缺少参考字段" while looking straight at 参考.
         key = _strip_key_emphasis(key)
         if key in fields:
-            errors.append(f"{owner}: 字段重复: {key}")
+            _report(
+                errors,
+                "{}: 字段重复: {}",
+                "{}: поле «{}» встречается дважды",
+                owner, key,
+            )
         fields[key] = value
     return fields
 
@@ -1516,6 +1526,39 @@ def _is_no_external_reference(value: str) -> bool:
     return is_no_external_reference(value)
 
 
+
+class _RussianDiagnostics(list[str]):
+    """Метка языка одной проверки. Параллельные запросы панели не разделяют состояние."""
+
+
+_RU_LABELS = {
+    value: key
+    for table in (_RU_FIELDS, _RU_HEADINGS, _RU_OPTIONS, _RU_ROLES, _RU_VALUES, _RU_TAGS)
+    for key, value in table.items()
+}
+_RU_LABELS.update(RU_NAMES)
+
+
+def _ru_argument(value: object) -> object:
+    if not isinstance(value, str):
+        return value
+    if value in _RU_LABELS:
+        return _RU_LABELS[value]
+    if "、" in value and all(item in _RU_LABELS for item in value.split("、")):
+        return ", ".join(_RU_LABELS[item] for item in value.split("、"))
+    if re.fullmatch(r"[0-9.]+ [字词](?:/秒)?(?:[、 +]+[0-9.]+ [字词](?:/秒)?)*", value):
+        return value.replace("字", "зн.").replace("词", "сл.").replace("/秒", "/с").replace("、", ", ")
+    return value
+
+
+def _report(messages: list[str], original: str, russian: str, *args: object) -> None:
+    """Выводим локализованное сообщение, оставляя ID, пути и цитаты отдельными аргументами."""
+    if isinstance(messages, _RussianDiagnostics):
+        messages.append(russian.format(*map(_ru_argument, args)))
+    else:
+        messages.append(original.format(*args))
+
+
 def _copyable_markers(section: str, heading: str) -> list[re.Match[str]]:
     """Every `### <heading>` line of ``section``; ``heading`` is literal text."""
     return list(
@@ -1544,7 +1587,7 @@ def _copyable_prompt(
 
 
 def _copyable_prompt_cause(
-    section: str, heading: str = "可复制提示词"
+    section: str, heading: str = "可复制提示词", *, russian: bool = False
 ) -> str:
     """Why `_copyable_prompt` returned None, as a suffix for the error.
 
@@ -1559,11 +1602,15 @@ def _copyable_prompt_cause(
     # Name the heading the author actually has to write, not this one's default:
     # the keyframe caller passes a different one, and pointing at the wrong
     # heading is worse than saying nothing.
-    label = "### " + heading
+    label = "### " + (_RU_LABELS.get(heading, heading) if russian else heading)
     markers = _copyable_markers(section, heading)
     if not markers:
+        if russian:
+            return f". Нет раздела {label}"
         return f"：没有 `{label}` 小节标题"
     if len(markers) > 1:
+        if russian:
+            return f". Заголовок {label} повторяется {len(markers)} раз"
         return f"：`{label}` 出现了 {len(markers)} 次，只能有一个"
     body = section[markers[0].end() :]
     following = _COPYABLE_END_RE.search(body)
@@ -1571,14 +1618,18 @@ def _copyable_prompt_cause(
         body = body[: following.start()]
     lines = [line for line in body.splitlines() if line.strip()]
     if not lines:
+        if russian:
+            return f". Раздел {label} пуст"
         return f"：`{label}` 下面是空的"
     intruders = [line for line in lines if not line.startswith(">")]
     if intruders:
+        if russian:
+            return f". Каждая строка цитаты начинается с >. Исправьте строку {_excerpt(intruders[0])}"
         return (
             "：小节内有不以 `>` 开头的行，整块因此不算引用块——"
             f"把它移到小节外，或删掉：{_excerpt(intruders[0])}"
         )
-    return "：引用块里只有空白"
+    return ". Цитата содержит только пробелы" if russian else "：引用块里只有空白"
 
 
 def _portable_path(value: str) -> bool:
@@ -1631,9 +1682,11 @@ def _references(
         return frozenset()
     value = canonical_slot_punctuation(value)
     if AUDIO_IN_IMAGE_FIELD_RE.search(value):
-        errors.append(
-            f"{owner}: 输入参考图只收图片；角色音色参考写在《视频提示词.md》"
-            "该 MOTION 的「- 参考音频：」行"
+        _report(
+            errors,
+            "{}: 输入参考图只收图片；角色音色参考写在《视频提示词.md》该 MOTION 的「- 参考音频：」行",
+            "{}: в референсах допустимы только изображения. Образец голоса укажите в поле «Аудиореференс» у соответствующего MOTION в «Промпты видео.md»",
+            owner,
         )
         return frozenset()
     reference_value = strip_pending_suffix(value)
@@ -1660,19 +1713,33 @@ def _references(
         # be reported as broken REF syntax, whose obvious repair is deleting the
         # gap record -- the silent downgrade this contract exists to prevent.
         if "待补参考图" in value and not _has_pending_references(value):
-            errors.append(
-                f"{owner}: 待补参考图必须写在最后一个 REF 槽位之后，"
-                "缺口之间只用、分隔"
+            _report(
+                errors,
+                "{}: 待补参考图必须写在最后一个 REF 槽位之后，缺口之间只用、分隔",
+                "{}: укажите недостающие изображения после последнего REF и разделите их запятыми",
+                owner,
             )
         elif MALFORMED_SLOT_ID_RE.search(reference_value):
-            errors.append(
-                f"{owner}: 槽位 ID 必须使用大写字母、数字与连字符且不超过 80 字符"
-                "（REF-[A-Z0-9][A-Z0-9-]{0,79}）"
+            _report(
+                errors,
+                "{}: 槽位 ID 必须使用大写字母、数字与连字符且不超过 80 字符（REF-[A-Z0-9][A-Z0-9-]{{0,79}}）",
+                "{}: ID привязки должен содержать не более 80 символов. Допустимы заглавные латинские буквы, цифры и дефисы (REF-[A-Z0-9][A-Z0-9-]{{0,79}})",
+                owner,
             )
         elif _contains_plan_token(value) and not _contains_ref_token(value):
-            errors.append(f"{owner}: 输入参考图必须使用完整 PLAN 语法")
+            _report(
+                errors,
+                "{}: 输入参考图必须使用完整 PLAN 语法",
+                "{}: заполните все поля привязки PLAN",
+                owner,
+            )
         else:
-            errors.append(f"{owner}: 输入参考图必须使用完整 REF 语法")
+            _report(
+                errors,
+                "{}: 输入参考图必须使用完整 REF 语法",
+                "{}: заполните все поля привязки REF",
+                owner,
+            )
         return kinds
     groups = [item[3] for item in matches]
     slot_kinds = [item[2] for item in matches]
@@ -1684,11 +1751,21 @@ def _references(
     # diagnostics must not send the creator looking for a REF line.
     noun = "PLAN" if kinds == frozenset({"PLAN"}) else "REF"
     if len(slots) != len(set(slots)):
-        errors.append(f"{owner}: {noun} 槽位重复")
+        _report(
+            errors,
+            "{}: {} 槽位重复",
+            "{}: дублируется привязка {}",
+            owner, noun,
+        )
     if len(orders) != len(set(orders)) or sorted(orders) != list(
         range(1, len(orders) + 1)
     ):
-        errors.append(f"{owner}: {noun} 顺序必须唯一且从 1 连续编号")
+        _report(
+            errors,
+            "{}: {} 顺序必须唯一且从 1 连续编号",
+            "{}: укажите для {} уникальные порядковые номера от 1 без пропусков",
+            owner, noun,
+        )
     # One picture occupies one slot, except when a loop shot binds the exact
     # same frame as both 起始帧 and 结束帧.
     for locator in sorted(set(locators)):
@@ -1698,26 +1775,42 @@ def _references(
         if len(indices) == 2 and {purposes[i] for i in indices} == {"起始帧", "结束帧"}:
             continue
         item_noun = "PLAN" if all(slot_kinds[i] == "PLAN" for i in indices) else "REF"
-        errors.append(
-            f"{owner}: {item_noun} 同一张图只能占一个槽位: {locator}；"
-            "保留它的主要用途作为该槽位的用途，把第二个作用写进「控制」"
+        _report(
+            errors,
+            "{}: {} 同一张图只能占一个槽位: {}；保留它的主要用途作为该槽位的用途，把第二个作用写进「控制」",
+            "{}: в {} изображение {} встречается дважды. Оставьте основное назначение, второе укажите в поле «Задаёт»",
+            owner, item_noun, locator,
         )
     for slot, purpose in zip(slots, purposes):
         if not purpose:
-            errors.append(
-                f"{owner}: {noun} 缺少用途: {slot}；用途只能是"
-                f"{'、'.join(REF_PURPOSES)}其中一个"
+            _report(
+                errors,
+                "{}: {} 缺少用途: {}；用途只能是{}其中一个",
+                "{}: в {} не указано назначение для {}. Допустимые значения — {}",
+                owner, noun, slot, '、'.join(REF_PURPOSES),
             )
         elif purpose not in REF_PURPOSES:
-            errors.append(
-                f"{owner}: {noun} 用途不在允许集合内: {slot}（{purpose}）；"
-                f"只能是{'、'.join(REF_PURPOSES)}"
+            _report(
+                errors,
+                "{}: {} 用途不在允许集合内: {}（{}）；只能是{}",
+                "{}: в {} указано неизвестное назначение {} ({}). Допустимые значения — {}",
+                owner, noun, slot, purpose, '、'.join(REF_PURPOSES),
             )
     for role in ("起始帧", "结束帧"):
         if purposes.count(role) > 1:
-            errors.append(f"{owner}: 同一条目只能有一张{role}参考图")
+            _report(
+                errors,
+                "{}: 同一条目只能有一张{}参考图",
+                "{}: в одной записи допускается один референс с назначением «{}»",
+                owner, role,
+            )
     if "结束帧" in purposes and "起始帧" not in purposes:
-        errors.append(f"{owner}: 绑定结束帧参考图时必须同时绑定起始帧")
+        _report(
+            errors,
+            "{}: 绑定结束帧参考图时必须同时绑定起始帧",
+            "{}: вместе с последним кадром укажите первый",
+            owner,
+        )
     for index, (kind, group) in enumerate(zip(slot_kinds, groups)):
         slot, raw_locator, label = group[0], group[2], group[3]
         may_control, must_not_control = group[5], group[6]
@@ -1728,13 +1821,28 @@ def _references(
                 raw_locator, label, owner, slot, purposes[index], entries, errors
             )
         if not label.strip():
-            errors.append(f"{owner}: {kind} 缺少名称: {slot}")
+            _report(
+                errors,
+                "{}: {} 缺少名称: {}",
+                "{}: в {} не указано название для {}",
+                owner, kind, slot,
+            )
         if not may_control.strip() or not must_not_control.strip():
-            errors.append(f"{owner}: {kind} 必须同时声明控制与不得控制: {slot}")
+            _report(
+                errors,
+                "{}: {} 必须同时声明控制与不得控制: {}",
+                "{}: в {} заполните поля «Задаёт» и «Не задаёт» для {}",
+                owner, kind, slot,
+            )
         allowed = set(_split_list(may_control))
         prohibited = set(_split_list(must_not_control))
         if "" in allowed or "" in prohibited or allowed & prohibited:
-            errors.append(f"{owner}: {kind} 控制与不得控制范围冲突: {slot}")
+            _report(
+                errors,
+                "{}: {} 控制与不得控制范围冲突: {}",
+                "{}: в {} поля «Задаёт» и «Не задаёт» противоречат друг другу для {}",
+                owner, kind, slot,
+            )
     return kinds
 
 
@@ -1747,15 +1855,30 @@ def _check_project_file(
     path's shape is still checked; whether the file exists is not.
     """
     if not _portable_path(locator):
-        errors.append(f"{owner}: REF 路径不是安全的项目相对路径: {locator}")
+        _report(
+            errors,
+            "{}: REF 路径不是安全的项目相对路径: {}",
+            "{}: требуется безопасный путь REF от корня проекта. Указано {}",
+            owner, locator,
+        )
         return
     if project_root is None:
         return
     reference_path = project_root / locator
     if not _inside(reference_path, project_root):
-        errors.append(f"{owner}: REF 路径越出项目根目录: {locator}")
+        _report(
+            errors,
+            "{}: REF 路径越出项目根目录: {}",
+            "{}: путь REF выходит за пределы проекта — {}",
+            owner, locator,
+        )
     elif not reference_path.is_file():
-        errors.append(f"{owner}: REF 文件不存在: {locator}")
+        _report(
+            errors,
+            "{}: REF 文件不存在: {}",
+            "{}: файл REF отсутствует — {}",
+            owner, locator,
+        )
 
 
 def _valid_scene_heading_id(line: str) -> Optional[str]:
@@ -1867,9 +1990,11 @@ def _check_misplaced_voice_tags(screenplay: str, warnings: list[str]) -> None:
     for paragraph in paragraphs:
         tag = misplaced_voice_tag(paragraph)
         if tag is not None:
-            warnings.append(
-                f"剧本.md: [{tag}] 写在了说话者后面，这句会被当成动作、不按台词计时；"
-                f"改成行首「[{tag}] 角色名（提示）：台词」: {_excerpt(paragraph.splitlines()[0])}"
+            _report(
+                warnings,
+                "剧本.md: [{}] 写在了说话者后面，这句会被当成动作、不按台词计时；改成行首「[{}] 角色名（提示）：台词」: {}",
+                "Сценарий.md: метка [{}] стоит после имени, поэтому строка считается действием. Для расчёта времени речи пишите «[{}] Имя (ремарка): Реплика». Проверьте строку {}",
+                tag, tag, _excerpt(paragraph.splitlines()[0]),
             )
 
 
@@ -1885,7 +2010,12 @@ def _voice_records(visual: str, errors: list[str]) -> dict[str, str]:
         end = headings[index + 1].start() if index + 1 < len(headings) else None
         declared = VOICE_RECORD_RE.findall(visual[heading.end() : end])
         if len(declared) > 1:
-            errors.append(f"视觉设定.md: 人物「{entry.group(2).strip()}」的声音参考重复，只能登记一条")
+            _report(
+                errors,
+                "视觉设定.md: 人物「{}」的声音参考重复，只能登记一条",
+                "Визуальные настройки.md: у персонажа «{}» несколько референсов голоса. Оставьте один",
+                entry.group(2).strip(),
+            )
         elif declared:
             records[entry.group(2).strip()] = _plain(declared[0])
     return records
@@ -1897,8 +2027,11 @@ def _role_voices(visual: str, errors: list[str]) -> dict[str, str]:
     for line in ROLE_VOICE_LINE_RE.findall(visual):
         match = ROLE_VOICE_RE.match(line)
         if match is None or not _plain(match.group(1)):
-            errors.append(
-                "视觉设定.md: 角色声线必须写成 `- 角色声线：<声线说明>`: " + _excerpt(line)
+            _report(
+                errors,
+                "视觉设定.md: 角色声线必须写成 `- 角色声线：<声线说明>`: {}",
+                "Визуальные настройки.md: укажите голос в формате «- Голос: <описание>». Проверьте строку {}",
+                _excerpt(line),
             )
     headings = list(re.finditer(r"^##[ \t\u3000]+[^\n]*$", visual, re.MULTILINE))
     voices: dict[str, str] = {}
@@ -1909,7 +2042,12 @@ def _role_voices(visual: str, errors: list[str]) -> dict[str, str]:
         end = headings[index + 1].start() if index + 1 < len(headings) else None
         declared = ROLE_VOICE_RE.findall(visual[heading.end() : end])
         if len(declared) > 1:
-            errors.append(f"视觉设定.md: 人物「{entry.group(2).strip()}」的角色声线重复，只能登记一条")
+            _report(
+                errors,
+                "视觉设定.md: 人物「{}」的角色声线重复，只能登记一条",
+                "Визуальные настройки.md: у персонажа «{}» несколько описаний голоса. Оставьте одно",
+                entry.group(2).strip(),
+            )
         elif declared:
             value = _plain(declared[0])
             if value:
@@ -1932,8 +2070,11 @@ def _check_role_voices(
             continue
         declared = role_voices.get(entry.name, "")
         if not declared or _is_none(declared):
-            errors.append(
-                f"视觉设定.md: 人物「{entry.name}」在《剧本.md》中有发声台词，缺少角色声线字段"
+            _report(
+                errors,
+                "视觉设定.md: 人物「{}」在《剧本.md》中有发声台词，缺少角色声线字段",
+                "Визуальные настройки.md: у персонажа «{}» есть реплики в «Сценарий.md». Заполните поле «Голос»",
+                entry.name,
             )
 
 
@@ -1971,39 +2112,77 @@ def _audio_references(
         cursor = match.end()
     if not matches or plain[cursor:] not in {"", "。"}:
         if MALFORMED_SLOT_ID_RE.search(plain):
-            errors.append(
-                f"{owner}: 参考音频槽位 ID 必须使用大写字母、数字与连字符且不超过 80 字符"
-                "（REF-[A-Z0-9][A-Z0-9-]{0,79}）"
+            _report(
+                errors,
+                "{}: 参考音频槽位 ID 必须使用大写字母、数字与连字符且不超过 80 字符（REF-[A-Z0-9][A-Z0-9-]{{0,79}}）",
+                "{}: ID аудиореференса до 80 символов, только заглавные латинские буквы, цифры и дефисы (REF-[A-Z0-9][A-Z0-9-]{{0,79}})",
+                owner,
             )
         else:
-            errors.append(f"{owner}: 参考音频必须写成 {AUDIO_SYNTAX}，多条用；连接")
+            _report(
+                errors,
+                "{}: 参考音频必须写成 {}，多条用；连接",
+                "{}: оформите аудиореференс по образцу {}. Несколько записей разделяйте точкой с запятой",
+                owner, AUDIO_SYNTAX,
+            )
         return
     slots = [match.group(1) for match in matches]
     orders = sorted(int(match.group(2)) for match in matches)
     if len(set(slots)) != len(slots) or set(slots) & set(image_slots):
-        errors.append(f"{owner}: 参考音频槽位重复，或与输入参考图的槽位重名")
+        _report(
+            errors,
+            "{}: 参考音频槽位重复，或与输入参考图的槽位重名",
+            "{}: повтор ID аудиореференса или совпадение с ID изображения",
+            owner,
+        )
     if orders != list(range(1, len(orders) + 1)):
-        errors.append(f"{owner}: 参考音频顺序必须唯一且从 1 连续编号，与图片分开数")
+        _report(
+            errors,
+            "{}: 参考音频顺序必须唯一且从 1 连续编号，与图片分开数",
+            "{}: нумеруйте аудиореференсы отдельно от изображений, начиная с 1, без повторов и пропусков",
+            owner,
+        )
     speakers = [match.group(6).strip() for match in matches]
     for name in sorted({name for name in speakers if speakers.count(name) > 1}):
-        errors.append(f"{owner}: 人物「{name}」绑定了不止一条参考音频")
+        _report(
+            errors,
+            "{}: 人物「{}」绑定了不止一条参考音频",
+            "{}: у персонажа «{}» несколько аудиореференсов",
+            owner, name,
+        )
     for match in matches:
         slot, _, locator, label, purpose, _, may, must = match.groups()
         name = match.group(6).strip()
         _check_project_file(locator, owner, project_root, errors)
         if purpose.strip() != AUDIO_PURPOSE:
-            errors.append(
-                f"{owner}: 参考音频用途只能是{AUDIO_PURPOSE}: {slot}（{purpose.strip()}）"
+            _report(
+                errors,
+                "{}: 参考音频用途只能是{}: {}（{}）",
+                "{}: аудиореференс допускает только назначение «{}». Проверьте {} ({})",
+                owner, AUDIO_PURPOSE, slot, purpose.strip(),
             )
         if not label.strip():
-            errors.append(f"{owner}: REF 缺少名称: {slot}")
+            _report(
+                errors,
+                "{}: REF 缺少名称: {}",
+                "{}: отсутствует название REF для {}",
+                owner, slot,
+            )
         allowed = set(_split_list(may))
         prohibited = set(_split_list(must))
         if "" in allowed or "" in prohibited or allowed & prohibited:
-            errors.append(f"{owner}: REF 控制与不得控制范围冲突: {slot}")
+            _report(
+                errors,
+                "{}: REF 控制与不得控制范围冲突: {}",
+                "{}: поля «Задаёт» и «Не задаёт» противоречат друг другу в REF {}",
+                owner, slot,
+            )
         if voices.has_visual and name not in voices.characters:
-            errors.append(
-                f"{owner}: 参考音频的角色不是《视觉设定.md》里的人物条目: {name}"
+            _report(
+                errors,
+                "{}: 参考音频的角色不是《视觉设定.md》里的人物条目: {}",
+                "{}: персонаж аудиореференса отсутствует в «Визуальные настройки.md» — {}",
+                owner, name,
             )
             continue
         if not voices.has_visual:
@@ -2011,19 +2190,25 @@ def _audio_references(
         record = voices.records.get(name)
         recorded = VOICE_RECORD_PATH_RE.match(record.strip()) if record else None
         if record is None:
-            errors.append(
-                f"{owner}: 《视觉设定.md》人物「{name}」没有声音参考行；"
-                "先在该人物条目下写「- 声音参考：<项目相对路径>（…）」"
+            _report(
+                errors,
+                "{}: 《视觉设定.md》人物「{}」没有声音参考行；先在该人物条目下写「- 声音参考：<项目相对路径>（…）」",
+                "{}: для персонажа «{}» в «Визуальные настройки.md» добавьте «- Референс голоса: <путь от корня проекта> (…)»",
+                owner, name,
             )
         elif recorded is None:
-            errors.append(
-                f"{owner}: 《视觉设定.md》人物「{name}」的声音参考还没有音频路径: "
-                f"{_excerpt(record, 24)}"
+            _report(
+                errors,
+                "{}: 《视觉设定.md》人物「{}」的声音参考还没有音频路径: {}",
+                "{}: для персонажа «{}» в «Визуальные настройки.md» укажите путь к образцу голоса. Сейчас указано {}",
+                owner, name, _excerpt(record, 24),
             )
         elif recorded.group(1) != locator:
-            errors.append(
-                f"{owner}: 参考音频 {slot} 的路径 {locator} 与《视觉设定.md》"
-                f"人物「{name}」登记的声音参考 {recorded.group(1)} 不一致"
+            _report(
+                errors,
+                "{}: 参考音频 {} 的路径 {} 与《视觉设定.md》人物「{}」登记的声音参考 {} 不一致",
+                "{}: у аудиореференса {} путь {} отличается от пути для персонажа «{}» в «Визуальные настройки.md» ({})",
+                owner, slot, locator, name, recorded.group(1),
             )
 
 
@@ -2048,17 +2233,35 @@ def _plan_locator(
         if entries.images is None:
             return
         if locator not in entries.images:
-            errors.append(f"{owner}: PLAN 指向不存在的 IMG 条目: {locator}")
+            _report(
+                errors,
+                "{}: PLAN 指向不存在的 IMG 条目: {}",
+                "{}: привязка PLAN указывает на отсутствующий IMG {}",
+                owner, locator,
+            )
         elif label != entries.images[locator]:
-            errors.append(f"{owner}: PLAN 名称与 IMG 标题不一致: {slot}")
+            _report(
+                errors,
+                "{}: PLAN 名称与 IMG 标题不一致: {}",
+                "{}: название в PLAN отличается от заголовка IMG {}",
+                owner, slot,
+            )
     elif locator.startswith("SHOT-"):
         if entries.shots is None:
             return
         if locator not in entries.shots:
-            errors.append(f"{owner}: PLAN 指向不存在的 SHOT 条目: {locator}")
+            _report(
+                errors,
+                "{}: PLAN 指向不存在的 SHOT 条目: {}",
+                "{}: привязка PLAN указывает на отсутствующий SHOT {}",
+                owner, locator,
+            )
     else:
-        errors.append(
-            f"{owner}: PLAN 定位符只能是 IMG-... 或 SHOT-...: {locator}"
+        _report(
+            errors,
+            "{}: PLAN 定位符只能是 IMG-... 或 SHOT-...: {}",
+            "{}: в PLAN разрешены только IMG-... и SHOT-... Получено {}",
+            owner, locator,
         )
 
 
@@ -2103,15 +2306,19 @@ def _visual_entries(
     document = _normalize_text(document)
     for line in VISUAL_SETTING_LINE_RE.findall(document):
         if VISUAL_SETTING_HEADING_RE.match(line) is None:
-            errors.append(
-                "视觉设定.md: 条目标题必须写成 `## <人物|造型|地点|道具> · <名称>`: "
-                + _excerpt(line)
+            _report(
+                errors,
+                "视觉设定.md: 条目标题必须写成 `## <人物|造型|地点|道具> · <名称>`: {}",
+                "Визуальные настройки.md: используйте заголовок «## <Персонаж|Образ|Локация|Реквизит> · <название>». Проверьте строку {}",
+                _excerpt(line),
             )
     for line in SCREEN_NAME_LINE_RE.findall(document):
         if SCREEN_NAME_RE.match(line) is None:
-            errors.append(
-                "视觉设定.md: 提示词名称必须写成 `- 提示词名称：<正文里的拼写>`: "
-                + _excerpt(line)
+            _report(
+                errors,
+                "视觉设定.md: 提示词名称必须写成 `- 提示词名称：<正文里的拼写>`: {}",
+                "Визуальные настройки.md: используйте «- Имя в промпте: <точное написание>». Проверьте строку {}",
+                _excerpt(line),
             )
     any_headings = [match.start() for match in ANY_SECTION_RE.finditer(document)]
     headings = list(VISUAL_SETTING_HEADING_RE.finditer(document))
@@ -2124,10 +2331,20 @@ def _visual_entries(
         )
         category, name = heading.group(1), heading.group(2).strip()
         if not name:
-            errors.append(f"视觉设定.md: {category}条目缺少名称")
+            _report(
+                errors,
+                "视觉设定.md: {}条目缺少名称",
+                "Визуальные настройки.md: у записи «{}» отсутствует название",
+                category,
+            )
             continue
         if (category, name) in seen:
-            errors.append(f"视觉设定.md: 条目重复: {category}「{name}」")
+            _report(
+                errors,
+                "视觉设定.md: 条目重复: {}「{}」",
+                "Визуальные настройки.md: повторяется запись {} «{}»",
+                category, name,
+            )
             continue
         seen.add((category, name))
         section_body = document[heading.end() : end]
@@ -2157,9 +2374,11 @@ def _visual_entries(
         if declared and warnings is not None:
             for designator in designators:
                 if len(designator.strip()) < 2:
-                    warnings.append(
-                        f"视觉设定.md: {category}「{name}」的提示词名称「{designator}」"
-                        "只有一个字符，正文里容易和别的字混在一起；确认无误可以保留"
+                    _report(
+                        warnings,
+                        "视觉设定.md: {}「{}」的提示词名称「{}」只有一个字符，正文里容易和别的字混在一起；确认无误可以保留",
+                        "Визуальные настройки.md: у записи {} «{}» имя в промпте «{}» состоит из одного символа. Проверьте, легко ли его распознать",
+                        category, name, designator,
                     )
         entries.append(
             VisualEntry(
@@ -2184,13 +2403,18 @@ def _resolve_entry(
     category, name = key
     section = other_headings.get(name)
     if section is not None:
-        errors.append(
-            f"{owner}: 《视觉设定.md》里有「{name}」，但它的分节词是「{section}」；"
-            "条目标题必须写成 `## <人物|造型|地点|道具> · <名称>`"
+        _report(
+            errors,
+            "{}: 《视觉设定.md》里有「{}」，但它的分节词是「{}」；条目标题必须写成 `## <人物|造型|地点|道具> · <名称>`",
+            "{}: в «Визуальные настройки.md» для «{}» указан тип «{}». Нужен заголовок «## <Персонаж|Образ|Локация|Реквизит> · <название>»",
+            owner, name, section,
         )
     else:
-        errors.append(
-            f"{owner}: 出场设定指向不存在的《视觉设定.md》条目: {category}「{name}」"
+        _report(
+            errors,
+            "{}: 出场设定指向不存在的《视觉设定.md》条目: {}「{}」",
+            "{}: поле «В кадре» ссылается на отсутствующую запись в «Визуальные настройки.md» — {} «{}»",
+            owner, category, name,
         )
 
 
@@ -2226,9 +2450,11 @@ def _visual_basis(
             separators_are_valid = False
         cursor = match.end()
     if not prefixed or not matches or not separators_are_valid or body[cursor:]:
-        errors.append(
-            f"{owner}: 出场设定必须使用完整语法："
-            "《视觉设定.md》·<人物|造型|地点|道具>「<名称>」（控制：<范围>），多项用；连接"
+        _report(
+            errors,
+            "{}: 出场设定必须使用完整语法：《视觉设定.md》·<人物|造型|地点|道具>「<名称>」（控制：<范围>），多项用；连接",
+            "{}: используйте формат «Визуальные настройки.md» · <Персонаж|Образ|Локация|Реквизит> «<название>» (Задаёт: <область>). Разделяйте записи точкой с запятой",
+            owner,
         )
         return
     known = {entry.key for entry in entries}
@@ -2236,25 +2462,41 @@ def _visual_basis(
     for match in matches:
         key = (match.group(1), match.group(2).strip())
         if key in declared:
-            errors.append(f"{owner}: 出场设定条目重复: {key[0]}「{key[1]}」")
+            _report(
+                errors,
+                "{}: 出场设定条目重复: {}「{}」",
+                "{}: в поле «В кадре» повторяется {} «{}»",
+                owner, key[0], key[1],
+            )
         declared.add(key)
         _resolve_entry(key, known, other_headings, owner, errors)
         if not match.group(3).strip():
-            errors.append(f"{owner}: 出场设定缺少控制范围: {key[0]}「{key[1]}」")
+            _report(
+                errors,
+                "{}: 出场设定缺少控制范围: {}「{}」",
+                "{}: в поле «В кадре» не указано, что задаёт {} «{}»",
+                owner, key[0], key[1],
+            )
     if offscreen_raw:
         offscreen_raw = offscreen_raw.replace(VISUAL_BASIS_PREFIX, "")
         remainder = OFFSCREEN_ENTRY_RE.sub("", offscreen_raw).strip("；、 ")
         offscreen_matches = list(OFFSCREEN_ENTRY_RE.finditer(offscreen_raw))
         if not offscreen_matches or remainder:
-            errors.append(
-                f"{owner}: 画外清单必须写成 `；画外：<人物|造型|地点|道具>「<名称>」`，多项用；连接"
+            _report(
+                errors,
+                "{}: 画外清单必须写成 `；画外：<人物|造型|地点|道具>「<名称>」`，多项用；连接",
+                "{}: используйте формат «За кадром: <Персонаж|Образ|Локация|Реквизит> «<название>»». Разделяйте записи точкой с запятой",
+                owner,
             )
             return
         for match in offscreen_matches:
             key = (match.group(1), match.group(2).strip())
             if key in declared:
-                errors.append(
-                    f"{owner}: {key[0]}「{key[1]}」同时写进出场设定和画外清单"
+                _report(
+                    errors,
+                    "{}: {}「{}」同时写进出场设定和画外清单",
+                    "{}: {} «{}» одновременно указан в полях «В кадре» и «За кадром»",
+                    owner, key[0], key[1],
                 )
             _resolve_entry(key, known, other_headings, owner, errors)
 
@@ -2289,26 +2531,49 @@ def _continuity_locks(document: str, errors: list[str]) -> list[ContinuityLock]:
         entry = (owner.group(1), owner.group(2).strip()) if owner else None
         match = LOCK_RE.match(line)
         if match is None:
-            errors.append(
-                "视觉设定.md: 连戏锁必须使用完整语法: " + _excerpt(line)
+            _report(
+                errors,
+                "视觉设定.md: 连戏锁必须使用完整语法: {}",
+                "Визуальные настройки.md: запись «Фиксация детали» неполна — {}",
+                _excerpt(line),
             )
             continue
         lock_id, label, scope, image_scope, surface = match.groups()
         if lock_id in seen:
-            errors.append(f"{lock_id}: 连戏锁 ID 重复")
+            _report(
+                errors,
+                "{}: 连戏锁 ID 重复",
+                "{}: ID фиксации детали повторяется",
+                lock_id,
+            )
             continue
         seen.add(lock_id)
         if not label.strip():
-            errors.append(f"{lock_id}: 连戏锁缺少名称")
+            _report(
+                errors,
+                "{}: 连戏锁缺少名称",
+                "{}: не указано название фиксируемой детали",
+                lock_id,
+            )
         surface = _plain(surface)
         if not surface:
-            errors.append(f"{lock_id}: 连戏锁缺少锁定词")
+            _report(
+                errors,
+                "{}: 连戏锁缺少锁定词",
+                "{}: не указана фраза для фиксации детали",
+                lock_id,
+            )
             continue
         shots = _unique(
             item for item in _split_list(_plain(scope)) if item
         )
         if not shots:
-            errors.append(f"{lock_id}: 连戏锁缺少镜头范围")
+            _report(
+                errors,
+                "{}: 连戏锁缺少镜头范围",
+                "{}: не указано, в каких кадрах фиксировать деталь",
+                lock_id,
+            )
             continue
         malformed = [
             item
@@ -2316,26 +2581,47 @@ def _continuity_locks(document: str, errors: list[str]) -> list[ContinuityLock]:
             if item not in ("全集", IN_FRAME_SCOPE) and not re.fullmatch(r"SHOT-[A-Z0-9-]+", item)
         ]
         if malformed:
-            errors.append(
-                f"{lock_id}: 连戏锁的镜头范围只能写入画、全集或 SHOT-... 列表: {'、'.join(malformed)}"
+            _report(
+                errors,
+                "{}: 连戏锁的镜头范围只能写入画、全集或 SHOT-... 列表: {}",
+                "{}: укажите «при появлении», «вся серия» или список SHOT-... Получено {}",
+                lock_id, '、'.join(malformed),
             )
             continue
         if "全集" in shots and len(shots) != 1:
-            errors.append(f"{lock_id}: 连戏锁的镜头范围不能把全集与具体镜头混写")
+            _report(
+                errors,
+                "{}: 连戏锁的镜头范围不能把全集与具体镜头混写",
+                "{}: укажите всю серию или отдельные планы",
+                lock_id,
+            )
             continue
         if IN_FRAME_SCOPE in shots and len(shots) != 1:
-            errors.append(f"{lock_id}: 连戏锁的镜头范围写「入画」时不能再列其他镜头")
+            _report(
+                errors,
+                "{}: 连戏锁的镜头范围写「入画」时不能再列其他镜头",
+                "{}: при выборе «при появлении» уберите список планов",
+                lock_id,
+            )
             continue
         if shots == [IN_FRAME_SCOPE] and entry is None:
-            errors.append(
-                f"{lock_id}: 镜头范围写「入画」的锁必须写在某个人物、造型、地点或道具条目下"
+            _report(
+                errors,
+                "{}: 镜头范围写「入画」的锁必须写在某个人物、造型、地点或道具条目下",
+                "{}: привяжите правило «при появлении» к персонажу, образу, локации или реквизиту",
+                lock_id,
             )
             continue
         images: list[str] = []
         if image_scope is not None and not _is_none(image_scope):
             images = _unique(item for item in _split_list(_plain(image_scope)) if item)
             if any(not item.startswith("IMG-") for item in images):
-                errors.append(f"{lock_id}: 连戏锁的图片提示词项必须使用 IMG-  ID")
+                _report(
+                    errors,
+                    "{}: 连戏锁的图片提示词项必须使用 IMG-  ID",
+                    "{}: в поле «Промпты изображений» фиксации детали используйте ID вида IMG-...",
+                    lock_id,
+                )
                 continue
         locks.append(ContinuityLock(lock_id, surface, shots, images, entry))
     return locks
@@ -2463,16 +2749,18 @@ def _check_language_designators(
         if not entry.has_screen_name and entry.designators == [entry.name]:
             name_has_zh = bool(re.search(r"[\u3400-\u9fff]", entry.name))
             if name_has_zh and has_non_zh_prompt:
-                warnings.append(
-                    f"视觉设定.md: 人物「{entry.name}」缺少提示词名称；"
-                    "提示词正文不是中文时，写「提示词名称：<正文里的拼写>」，"
-                    "正文从不点名时写「提示词名称：无」"
+                _report(
+                    warnings,
+                    "视觉设定.md: 人物「{}」缺少提示词名称；提示词正文不是中文时，写「提示词名称：<正文里的拼写>」，正文从不点名时写「提示词名称：无」",
+                    "Визуальные настройки.md: для «{}» укажите «Имя в промпте» в точном написании или «нет», если имя в тексте не используется",
+                    entry.name,
                 )
             elif not name_has_zh and has_zh_prompt:
-                warnings.append(
-                    f"视觉设定.md: 人物「{entry.name}」缺少提示词名称；"
-                    "提示词正文是中文时，写「提示词名称：<正文里的拼写>」，"
-                    "正文从不点名时写「提示词名称：无」"
+                _report(
+                    warnings,
+                    "视觉设定.md: 人物「{}」缺少提示词名称；提示词正文是中文时，写「提示词名称：<正文里的拼写>」，正文从不点名时写「提示词名称：无」",
+                    "Визуальные настройки.md: для «{}» укажите «Имя в промпте» в точном написании или «нет», если имя в тексте не используется",
+                    entry.name,
                 )
 
 
@@ -2503,7 +2791,9 @@ def _unreadable_seconds(value: str) -> bool:
     return bool(re.search(r"\d", plain)) and _declared_seconds(plain) is None
 
 
-def _duration_format_error(owner: str, value: str) -> str:
+def _duration_format_error(owner: str, value: str, *, russian: bool = False) -> str:
+    if russian:
+        return f"{owner}: не удалось прочитать длительность «{_excerpt(_plain(value), 24)}». Укажите секунды, например 4s"
     return (
         f"{owner}: 时长读不出秒数: {_excerpt(_plain(value), 24)}；"
         "写成 `4s` 或 `4 秒`，可在后面括注说明，待定时写「待定」"
@@ -2669,11 +2959,11 @@ def _check_motion_speech_rates(
             continue
         ratio = implied_seconds / duration
         if ratio > SPEECH_RATE_WARN_RATIO:
-            warnings.append(
-                f"{motion_id}: 本镜实读对白（{' + '.join(unit_parts)}）"
-                f"按项目声明语速（{'、'.join(rate_parts)}）约需 {implied_seconds:.1f} 秒，"
-                f"明显超出镜长 {duration:g} 秒（约 {ratio:.2f} 倍）；"
-                "请复核是否需要加长镜长、拆镜或精简台词（VID-05）"
+            _report(
+                warnings,
+                "{}: 本镜实读对白（{}）按项目声明语速（{}）约需 {} 秒，明显超出镜长 {} 秒（约 {} 倍）；请复核是否需要加长镜长、拆镜或精简台词（VID-05）",
+                "{}: для реплики ({}) при заданном темпе ({}) нужно около {} с. В плане {} с, разница в {} раза. Увеличьте длительность, разделите план или сократите реплику (VID-05)",
+                motion_id, ' + '.join(unit_parts), '、'.join(rate_parts), f'{implied_seconds:.1f}', f'{duration:g}', f'{ratio:.2f}',
             )
 
 
@@ -2694,11 +2984,21 @@ def _check_continuity_locks(
         if shots is not None and lock.shots not in (["全集"], [IN_FRAME_SCOPE]):
             for shot_id in lock.shots:
                 if shot_id not in shots:
-                    errors.append(f"{lock_id}: 连戏锁指向不存在的镜头: {shot_id}")
+                    _report(
+                        errors,
+                        "{}: 连戏锁指向不存在的镜头: {}",
+                        "{}: правило фиксации детали ссылается на отсутствующий план {}",
+                        lock_id, shot_id,
+                    )
         if image_prompts is not None:
             for image_id in lock.images:
                 if image_id not in image_prompts:
-                    errors.append(f"{lock_id}: 连戏锁指向不存在的 IMG 条目: {image_id}")
+                    _report(
+                        errors,
+                        "{}: 连戏锁指向不存在的 IMG 条目: {}",
+                        "{}: правило фиксации детали ссылается на отсутствующий IMG {}",
+                        lock_id, image_id,
+                    )
 
 
 def _group_members(value: str) -> list[str]:
@@ -2736,14 +3036,24 @@ def _check_delivery_groups(
     }
     for group_id, body in groups.items():
         if not titled.get(group_id, "").strip():
-            errors.append(f"{group_id}: 合生分组标题必须写成 ## GROUP-... · <名称>")
+            _report(
+                errors,
+                "{}: 合生分组标题必须写成 ## GROUP-... · <名称>",
+                "{}: укажите заголовок «## GROUP-... · <название>»",
+                group_id,
+            )
         fields = _fields(body, owner=group_id, errors=errors)
         group_input = fields.get("输入参考图", "")
         if group_input:
             _references(group_input, group_id, project_root, errors, entries)
             pending = _has_pending_references(group_input)
             if not partial and pending:
-                errors.append(f"{group_id}: 仍有待补参考图，不能生成最终视频提示词")
+                _report(
+                    errors,
+                    "{}: 仍有待补参考图，不能生成最终视频提示词",
+                    "{}: перед созданием итогового видеопромпта добавьте недостающие изображения",
+                    group_id,
+                )
             elif (
                 not pending
                 and none_note(group_input) not in (None, "")
@@ -2751,17 +3061,28 @@ def _check_delivery_groups(
             ):
                 # The same rule as a MOTION entry: a group either binds real
                 # pictures or is text-to-video; 「无（由分镜承接）」 is neither.
-                errors.append(
-                    f"{group_id}: 分组输入参考图只能绑定真实参考图，或写「无」/「无（文生视频）」"
+                _report(
+                    errors,
+                    "{}: 分组输入参考图只能绑定真实参考图，或写「无」/「无（文生视频）」",
+                    "{}: для группы используйте реальные референсы или укажите «нет» либо «нет (видео по тексту)»",
+                    group_id,
                 )
         listed = _group_members(fields.get("成员", ""))
         members = _unique(listed)
         if len(members) != len(listed):
-            errors.append(f"{group_id}: 成员重复；一次合生里每个镜头只出现一次")
+            _report(
+                errors,
+                "{}: 成员重复；一次合生里每个镜头只出现一次",
+                "{}: один план дважды включён в группу",
+                group_id,
+            )
         prompt = _copyable_prompt(body)
         if prompt is None:
-            errors.append(
-                f"{group_id}: 缺少唯一且非空的可复制提示词" + _copyable_prompt_cause(body)
+            _report(
+                errors,
+                "{}: 缺少唯一且非空的可复制提示词{}",
+                "{}: нужен один непустой блок «Промпт для копирования»{}",
+                group_id, _copyable_prompt_cause(body, russian=isinstance(errors, _RussianDiagnostics)),
             )
         unknown = [item for item in members if item not in motions]
         if "参考音频" in fields and voices is not None:
@@ -2781,13 +3102,28 @@ def _check_delivery_groups(
                 voices=voices,
             )
         if not members:
-            errors.append(f"{group_id}: 缺少成员字段")
+            _report(
+                errors,
+                "{}: 缺少成员字段",
+                "{}: не заполнено поле «Участники»",
+                group_id,
+            )
             continue
         for item in unknown:
-            errors.append(f"{group_id}: 成员不是已有的 MOTION 条目: {item}")
+            _report(
+                errors,
+                "{}: 成员不是已有的 MOTION 条目: {}",
+                "{}: в списке участников указан отсутствующий MOTION {}",
+                group_id, item,
+            )
         for item in members:
             if item in owner_of:
-                errors.append(f"{group_id}: {item} 已属于 {owner_of[item]}，一个镜头只能进一个合生分组")
+                _report(
+                    errors,
+                    "{}: {} 已属于 {}，一个镜头只能进一个合生分组",
+                    "{}: {} уже входит в {}. Каждый план может входить только в одну группу",
+                    group_id, item, owner_of[item],
+                )
             owner_of.setdefault(item, group_id)
         if unknown:
             continue
@@ -2797,24 +3133,45 @@ def _check_delivery_groups(
         known = [value for value in seconds if value is not None]
         for shot, value in zip(member_shots, seconds):
             if value is None:
-                errors.append(f"{group_id}: 成员 {shot} 没有可解析的时长，无法核对分组时长")
+                _report(
+                    errors,
+                    "{}: 成员 {} 没有可解析的时长，无法核对分组时长",
+                    "{}: не удалось прочитать длительность {} и проверить общую длительность группы",
+                    group_id, shot,
+                )
         declared = _declared_seconds(_plain(fields.get("时长", "")))
         if declared is None:
-            errors.append(f"{group_id}: 缺少可解析的时长")
+            _report(
+                errors,
+                "{}: 缺少可解析的时长",
+                "{}: укажите длительность в секундах",
+                group_id,
+            )
         elif len(known) == len(seconds) and abs(declared - sum(known)) > 1e-6:
-            errors.append(
-                f"{group_id}: 分组时长 {declared:g} 秒不等于成员时长之和 {sum(known):g} 秒"
+            _report(
+                errors,
+                "{}: 分组时长 {} 秒不等于成员时长之和 {} 秒",
+                "{}: длительность группы {} с отличается от суммы длительностей участников {} с",
+                group_id, f'{declared:g}', f'{sum(known):g}',
             )
         if shot_order is not None:
             positions = [shot_order.index(shot) for shot in member_shots if shot in shot_order]
             if len(positions) == len(member_shots) and positions != list(
                 range(positions[0], positions[0] + len(positions))
             ):
-                errors.append(f"{group_id}: 成员必须是分镜里按顺序相邻的镜头")
+                _report(
+                    errors,
+                    "{}: 成员必须是分镜里按顺序相邻的镜头",
+                    "{}: включите в группу соседние планы в порядке раскадровки",
+                    group_id,
+                )
             scenes = {scene for shot in member_shots for scene in shot_scenes.get(shot, [])}
             if len(scenes) > 1:
-                errors.append(
-                    f"{group_id}: 合生分组不能跨场次: {'、'.join(sorted(scenes))}"
+                _report(
+                    errors,
+                    "{}: 合生分组不能跨场次: {}",
+                    "{}: группа объединяет несколько сцен — {}",
+                    group_id, '、'.join(sorted(scenes)),
                 )
     return result
 
@@ -2835,7 +3192,12 @@ def _shot_sources(
     """
     plain = _plain(value)
     if not plain:
-        errors.append(f"{owner}: 缺少来源字段")
+        _report(
+            errors,
+            "{}: 缺少来源字段",
+            "{}: отсутствует поле «Источник»",
+            owner,
+        )
         return []
     # The field opens with the scene id (or several joined by 、), then a short
     # quote or note. Only that opening list names scenes this shot carries: a
@@ -2843,14 +3205,22 @@ def _shot_sources(
     # scene is prose about the shot, not a second source.
     leading = LEADING_SCENES_RE.match(plain)
     if leading is None:
-        errors.append(
-            f"{owner}: 来源必须以《剧本.md》的场景 ID 开头: {_excerpt(plain, 24)}"
+        _report(
+            errors,
+            "{}: 来源必须以《剧本.md》的场景 ID 开头: {}",
+            "{}: поле «Источник» должно начинаться с ID сцены из «Сценарий.md». Указано {}",
+            owner, _excerpt(plain, 24),
         )
         return []
     resolved = []
     for scene_id in _unique(SCENE_ID_RE.findall(leading.group(0))):
         if scenes is not None and scene_id not in scenes:
-            errors.append(f"{owner}: 来源场景不在《剧本.md》中: {scene_id}")
+            _report(
+                errors,
+                "{}: 来源场景不在《剧本.md》中: {}",
+                "{}: в «Сценарий.md» отсутствует исходная сцена {}",
+                owner, scene_id,
+            )
         else:
             resolved.append(scene_id)
     return resolved
@@ -2868,21 +3238,37 @@ def _unfilmed_scenes(
     if len(UNFILMED_LINE_RE.findall(storyboard)) != len(
         UNFILMED_LINE_RE.findall(head)
     ):
-        errors.append("分镜.md: 未拍场次要写在第一个 SHOT 之前的正文开头")
+        _report(
+            errors,
+            "分镜.md: 未拍场次要写在第一个 SHOT 之前的正文开头",
+            "Раскадровка.md: перечислите пропущенные сцены до первого SHOT",
+        )
     for value in UNFILMED_LINE_RE.findall(head):
         value = value.strip()
         entries = UNFILMED_ENTRY_RE.findall(value)
         remainder = UNFILMED_ENTRY_RE.sub("", value).strip("；;。 ")
         if not entries or remainder:
-            errors.append(
-                "分镜.md: 未拍场次必须写成 <场景 ID>（理由：……），多项用；分隔"
+            _report(
+                errors,
+                "分镜.md: 未拍场次必须写成 <场景 ID>（理由：……），多项用；分隔",
+                "Раскадровка.md: укажите пропущенные сцены в формате «<ID сцены> (Причина: …)». Разделяйте записи точкой с запятой",
             )
             continue
         for scene_id, reason in entries:
             if not reason.strip():
-                errors.append(f"分镜.md: 未拍场次缺少理由: {scene_id}")
+                _report(
+                    errors,
+                    "分镜.md: 未拍场次缺少理由: {}",
+                    "Раскадровка.md: отсутствует причина пропуска сцены {}",
+                    scene_id,
+                )
             elif scene_id not in scenes:
-                errors.append(f"分镜.md: 未拍场次不在《剧本.md》中: {scene_id}")
+                _report(
+                    errors,
+                    "分镜.md: 未拍场次不在《剧本.md》中: {}",
+                    "Раскадровка.md: пропущенная сцена отсутствует в «Сценарий.md» — {}",
+                    scene_id,
+                )
             else:
                 declared[scene_id] = reason.strip()
     return declared
@@ -3087,11 +3473,11 @@ def _warn_unattached_boards_for_shot(
     )
     if not matched_boards:
         return
-    warnings.append(
-        f"{shot_id}: 入画出场设定在《图片提示词.md》已有对应设定板（{'、'.join(matched_boards)}），"
-        "但输入参考图只挂了指向本镜首帧的槽位，出首帧时不会带入这些板子；"
-        "请核对是否在输入参考图补挂 PLAN-...（或已落盘的 REF-...），"
-        "确认不垫板时改写「无（文生视频）」"
+    _report(
+        warnings,
+        "{}: 入画出场设定在《图片提示词.md》已有对应设定板（{}），但输入参考图只挂了指向本镜首帧的槽位，出首帧时不会带入这些板子；请核对是否在输入参考图补挂 PLAN-...（或已落盘的 REF-...），确认不垫板时改写「无（文生视频）」",
+        "{}: в «Промпты изображений.md» уже есть модельные листы ({}), но к первому кадру привязан только сам первый кадр. Подключите листы через PLAN-... или готовые файлы REF-... Для генерации без листов укажите «нет (видео по тексту)»",
+        shot_id, '、'.join(matched_boards),
     )
 
 
@@ -3111,9 +3497,11 @@ def _warn_rendered_plan_boards(
             continue
         slot_id, locator = groups[0], groups[2]
         if locator.startswith("IMG-") and locator in rendered_boards:
-            warnings.append(
-                f"{owner}: {slot_id} 指向的 {locator} 已在项目内有落盘图片（{rendered_boards[locator]}），"
-                "投产时会跳过 PLAN 槽位；如需带入该设定板，请将其改绑为 REF-... 槽位"
+            _report(
+                warnings,
+                "{}: {} 指向的 {} 已在项目内有落盘图片（{}），投产时会跳过 PLAN 槽位；如需带入该设定板，请将其改绑为 REF-... 槽位",
+                "{}: для привязки {} уже есть изображение {} в проекте ({}). При генерации PLAN пропускается. Для использования листа замените PLAN на REF-...",
+                owner, slot_id, locator, rendered_boards[locator],
             )
 
 
@@ -3183,10 +3571,13 @@ def validate_documents_with_warnings(
     only what needs the disk: whether a REF file exists, and the project's
     prompt language.
     """
-    errors: list[str] = []
-    warnings: list[str] = []
+    russian = episode_dir is not None and episode_dir.parent.name == "Серии"
+    errors: list[str] = _RussianDiagnostics() if russian else []
+    warnings: list[str] = _RussianDiagnostics() if russian else []
     missing = [name for name in REQUIRED_DOCUMENTS if texts.get(name) is None]
     if missing and not partial:
+        if russian:
+            return ValidationResult(["Недостающие документы: " + ", ".join(RU_NAMES[name] for name in missing)], [])
         return ValidationResult([f"缺少创作文档: {', '.join(missing)}"], [])
     present = frozenset(REQUIRED_DOCUMENTS) - frozenset(missing)
     if not present:
@@ -3200,7 +3591,12 @@ def validate_documents_with_warnings(
             raw, preserve_copyable=preserve_copyable
         )
         if name in present and has_unclosed:
-            errors.append(f"{name}: 存在未闭合的 HTML 注释（缺少 `-->`）")
+            _report(
+                errors,
+                "{}: 存在未闭合的 HTML 注释（缺少 `-->`）",
+                "{}: закройте комментарий HTML последовательностью -->",
+                name,
+            )
         return stripped
 
     has_screenplay = "剧本.md" in present
@@ -3216,9 +3612,11 @@ def validate_documents_with_warnings(
     if has_screenplay:
         for candidate_line in SCENE_LINE_CANDIDATE_RE.findall(screenplay):
             if _valid_scene_heading_id(candidate_line) is None:
-                errors.append(
-                    "剧本.md: 场景标题必须写成 ## <场景 ID> 内|外|内外 · 地点 · 时间: "
-                    + _excerpt(candidate_line)
+                _report(
+                    errors,
+                    "剧本.md: 场景标题必须写成 ## <场景 ID> 内|外|内外 · 地点 · 时间: {}",
+                    "Сценарий.md: нужен заголовок «## <ID сцены> ИНТ|НАТ|ИНТ/НАТ · Место · Время». Проверьте строку {}",
+                    _excerpt(candidate_line),
                 )
     scene_headings = [
         match.group("scene")
@@ -3228,22 +3626,33 @@ def validate_documents_with_warnings(
     scenes = frozenset(scene_headings)
     known_scenes = scenes if has_screenplay else None
     if has_screenplay and not scenes:
-        errors.append(
-            "剧本.md: 没有可解析的场景标题；场景标题写成 ## <场景 ID> 内|外|内外 · 地点 · 时间"
+        _report(
+            errors,
+            "剧本.md: 没有可解析的场景标题；场景标题写成 ## <场景 ID> 内|外|内外 · 地点 · 时间",
+            "Сценарий.md: нет заголовков сцен. Начните с «## <ID сцены> ИНТ|НАТ|ИНТ/НАТ · Место · Время»",
         )
     if len(scene_headings) != len(scenes):
-        errors.append("剧本.md: 场景 ID 重复")
+        _report(
+            errors,
+            "剧本.md: 场景 ID 重复",
+            "Сценарий.md: ID сцены повторяется",
+        )
     if has_storyboard:
         for blocking_line in BLOCKING_LINE_RE.findall(storyboard):
             matched_blocking = BLOCKING_HEADING_RE.fullmatch(blocking_line)
             if matched_blocking is None or not matched_blocking.group(2).strip():
-                errors.append(
-                    "分镜.md: 场景站位标题必须写成 ## 场景站位 · <场景 ID> · <地点名>: "
-                    + _excerpt(blocking_line)
+                _report(
+                    errors,
+                    "分镜.md: 场景站位标题必须写成 ## 场景站位 · <场景 ID> · <地点名>: {}",
+                    "Раскадровка.md: нужен заголовок «## Мизансцена · <ID сцены> · <локация>». Проверьте строку {}",
+                    _excerpt(blocking_line),
                 )
             elif known_scenes is not None and matched_blocking.group(1) not in known_scenes:
-                errors.append(
-                    f"分镜.md: 场景站位场景不在《剧本.md》中: {matched_blocking.group(1)}"
+                _report(
+                    errors,
+                    "分镜.md: 场景站位场景不在《剧本.md》中: {}",
+                    "Раскадровка.md: в «Сценарий.md» отсутствует сцена указанной мизансцены {}",
+                    matched_blocking.group(1),
                 )
     unfilmed = (
         _unfilmed_scenes(storyboard, scenes, errors)
@@ -3283,11 +3692,19 @@ def validate_documents_with_warnings(
         shots=frozenset(shots) if has_storyboard else None,
     )
     if len(image_pairs) != len(all_image_headings):
-        errors.append("图片提示词.md: IMG 标题必须写成 ## IMG-... · <名称>")
+        _report(
+            errors,
+            "图片提示词.md: IMG 标题必须写成 ## IMG-... · <名称>",
+            "Промпты изображений.md: требуется заголовок «## IMG-... · <название>»",
+        )
     if len(image_pairs) != len(image_headings) or len(all_image_headings) != len(
         set(all_image_headings)
     ):
-        errors.append("图片提示词.md: IMG 标题 ID 重复")
+        _report(
+            errors,
+            "图片提示词.md: IMG 标题 ID 重复",
+            "Промпты изображений.md: ID заголовка IMG повторяется",
+        )
     image_prompts: dict[str, Optional[str]] = {}
     image_purposes: dict[str, str] = {}
     for image_id, body in _sections(images, "IMG").items():
@@ -3295,12 +3712,25 @@ def validate_documents_with_warnings(
         image_purposes[image_id] = img_fields.get("用途", "")
         reference_value = img_fields.get("参考", "")
         if not reference_value:
-            errors.append(f"{image_id}: 缺少参考字段")
+            _report(
+                errors,
+                "{}: 缺少参考字段",
+                "{}: отсутствует поле «Референс»",
+                image_id,
+            )
         elif _has_pending_references(reference_value) or "待补参考图" in reference_value:
-            errors.append(f"{image_id}: 图片提示词参考不能留有待补参考图")
+            _report(
+                errors,
+                "{}: 图片提示词参考不能留有待补参考图",
+                "{}: добавьте все недостающие изображения для промпта",
+                image_id,
+            )
         elif _contains_plan_token(reference_value):
-            errors.append(
-                f"{image_id}: 图片提示词参考只能使用真实图片 REF 槽位或无外部参考，不能使用 PLAN 槽位"
+            _report(
+                errors,
+                "{}: 图片提示词参考只能使用真实图片 REF 槽位或无外部参考，不能使用 PLAN 槽位",
+                "{}: укажите файл REF или «нет внешних референсов». Привязка PLAN здесь недопустима",
+                image_id,
             )
         elif _is_no_external_reference(reference_value):
             pass
@@ -3309,15 +3739,20 @@ def validate_documents_with_warnings(
                 reference_value, image_id, project_root, errors, entries
             )
         else:
-            errors.append(
-                f"{image_id}: 参考必须声明无外部参考或使用完整 REF 语法"
+            _report(
+                errors,
+                "{}: 参考必须声明无外部参考或使用完整 REF 语法",
+                "{}: укажите «нет внешних референсов» или заполните все поля привязки REF",
+                image_id,
             )
         image_prompt = _copyable_prompt(body)
         image_prompts[image_id] = image_prompt
         if image_prompt is None:
-            errors.append(
-                f"{image_id}: 缺少唯一且非空的可复制提示词"
-                + _copyable_prompt_cause(body)
+            _report(
+                errors,
+                "{}: 缺少唯一且非空的可复制提示词{}",
+                "{}: нужен один непустой блок «Промпт для копирования»{}",
+                image_id, _copyable_prompt_cause(body, russian=isinstance(errors, _RussianDiagnostics)),
             )
 
     motions = _sections(video, "MOTION")
@@ -3330,32 +3765,70 @@ def validate_documents_with_warnings(
     shot_ids, named_shots = _titled_headings(storyboard, "SHOT")
     motion_ids, named_motions = _titled_headings(video, "MOTION")
     if len(shot_ids) != len(set(shot_ids)):
-        errors.append("分镜.md: SHOT 标题 ID 重复")
+        _report(
+            errors,
+            "分镜.md: SHOT 标题 ID 重复",
+            "Раскадровка.md: ID заголовка SHOT повторяется",
+        )
     if len(motion_ids) != len(set(motion_ids)):
-        errors.append("视频提示词.md: MOTION 标题 ID 重复")
+        _report(
+            errors,
+            "视频提示词.md: MOTION 标题 ID 重复",
+            "Промпты видео.md: ID заголовка MOTION повторяется",
+        )
     group_ids = _titled_headings(video, "GROUP")[0]
     if len(group_ids) != len(set(group_ids)):
-        errors.append("视频提示词.md: GROUP 标题 ID 重复")
+        _report(
+            errors,
+            "视频提示词.md: GROUP 标题 ID 重复",
+            "Промпты видео.md: ID заголовка GROUP повторяется",
+        )
     music_ids, named_music = _titled_headings(video, "MUSIC")
     if len(music_ids) != len(set(music_ids)):
-        errors.append("视频提示词.md: MUSIC 标题 ID 重复")
+        _report(
+            errors,
+            "视频提示词.md: MUSIC 标题 ID 重复",
+            "Промпты видео.md: ID заголовка MUSIC повторяется",
+        )
     if len(named_music) != len(music_ids):
-        errors.append("视频提示词.md: MUSIC 标题必须写成 ## MUSIC-... · <名称>")
+        _report(
+            errors,
+            "视频提示词.md: MUSIC 标题必须写成 ## MUSIC-... · <名称>",
+            "Промпты видео.md: требуется заголовок «## MUSIC-... · <название>»",
+        )
     for music_id, body in _sections(video, "MUSIC").items():
         _fields(body, owner=music_id, errors=errors)
         if _copyable_markers(body, "可复制提示词") and _copyable_prompt(body) is None:
-            errors.append(
-                f"{music_id}: 缺少唯一且非空的可复制提示词"
-                + _copyable_prompt_cause(body)
+            _report(
+                errors,
+                "{}: 缺少唯一且非空的可复制提示词{}",
+                "{}: нужен один непустой блок «Промпт для копирования»{}",
+                music_id, _copyable_prompt_cause(body, russian=isinstance(errors, _RussianDiagnostics)),
             )
     if len(named_shots) != len(shot_ids):
-        errors.append("分镜.md: SHOT 标题必须写成 ## SHOT-... · <名称>")
+        _report(
+            errors,
+            "分镜.md: SHOT 标题必须写成 ## SHOT-... · <名称>",
+            "Раскадровка.md: требуется заголовок «## SHOT-... · <название>»",
+        )
     if len(named_motions) != len(motion_ids):
-        errors.append("视频提示词.md: MOTION 标题必须写成 ## MOTION-... · <名称>")
+        _report(
+            errors,
+            "视频提示词.md: MOTION 标题必须写成 ## MOTION-... · <名称>",
+            "Промпты видео.md: требуется заголовок «## MOTION-... · <название>»",
+        )
     if has_storyboard and not shots:
-        errors.append("分镜.md: 没有 SHOT 条目")
+        _report(
+            errors,
+            "分镜.md: 没有 SHOT 条目",
+            "Раскадровка.md: нет ни одного плана SHOT",
+        )
     if has_video and not motions:
-        errors.append("视频提示词.md: 没有 MOTION 条目")
+        _report(
+            errors,
+            "视频提示词.md: 没有 MOTION 条目",
+            "Промпты видео.md: нет ни одной записи MOTION",
+        )
 
     motion_by_shot: dict[str, tuple[str, str, Optional[str]]] = {}
     motion_duration: dict[str, str] = {}
@@ -3368,26 +3841,47 @@ def validate_documents_with_warnings(
         shot_id = _plain(fields.get("分镜", ""))
         motion_duration[shot_id] = _plain(fields.get("时长", ""))
         if _unreadable_seconds(fields.get("时长", "")):
-            errors.append(_duration_format_error(motion_id, fields["时长"]))
+            errors.append(_duration_format_error(motion_id, fields['时长'], russian=isinstance(errors, _RussianDiagnostics)))
         copyable_prompt = _copyable_prompt(body)
         motion_prompts_by_id[motion_id] = copyable_prompt
         motion_prompts_list.append(copyable_prompt)
         if not shot_id:
-            errors.append(f"{motion_id}: 缺少分镜字段")
+            _report(
+                errors,
+                "{}: 缺少分镜字段",
+                "{}: отсутствует поле «Раскадровка»",
+                motion_id,
+            )
         elif shot_id in motion_by_shot:
-            errors.append(f"{motion_id}: 分镜 {shot_id} 被多个 MOTION 引用")
+            _report(
+                errors,
+                "{}: 分镜 {} 被多个 MOTION 引用",
+                "{}: на план {} ссылаются несколько MOTION",
+                motion_id, shot_id,
+            )
         else:
             motion_by_shot[shot_id] = (motion_id, body, copyable_prompt)
         if motion_id.removeprefix("MOTION-") != shot_id.removeprefix("SHOT-"):
-            errors.append(f"{motion_id}: ID 必须与分镜 {shot_id} 一一对应")
+            _report(
+                errors,
+                "{}: ID 必须与分镜 {} 一一对应",
+                "{}: ID должен соответствовать плану {}",
+                motion_id, shot_id,
+            )
         if copyable_prompt is None:
-            errors.append(
-                f"{motion_id}: 缺少唯一且非空的可复制提示词"
-                + _copyable_prompt_cause(body)
+            _report(
+                errors,
+                "{}: 缺少唯一且非空的可复制提示词{}",
+                "{}: нужен один непустой блок «Промпт для копирования»{}",
+                motion_id, _copyable_prompt_cause(body, russian=isinstance(errors, _RussianDiagnostics)),
             )
 
     if has_storyboard and has_video and set(motion_by_shot) != set(shots):
-        errors.append("分镜.md/视频提示词.md: SHOT 与 MOTION 未一一对应")
+        _report(
+            errors,
+            "分镜.md/视频提示词.md: SHOT 与 MOTION 未一一对应",
+            "Раскадровка.md и Промпты видео.md: для каждого SHOT нужен ровно один MOTION с тем же номером",
+        )
 
     board_primary_subjects = (
         _resolve_board_primary_subjects(image_headings, image_purposes, visual_entries)
@@ -3416,7 +3910,12 @@ def validate_documents_with_warnings(
             motion_fields = _fields(motion_body, owner=motion_id, errors=errors)
         motion_input = motion_fields.get("输入参考图", "")
         if not motion_input:
-            errors.append(f"{motion_id}: 缺少输入参考图字段")
+            _report(
+                errors,
+                "{}: 缺少输入参考图字段",
+                "{}: отсутствует поле «Референсы»",
+                motion_id,
+            )
         else:
             before_motion_ref_errors = len(errors)
             _references(motion_input, motion_id, project_root, errors, entries)
@@ -3446,21 +3945,38 @@ def validate_documents_with_warnings(
 
         governing_input = motion_input or upstream_input
         if _has_pending_references(motion_input) or _has_pending_references(upstream_input):
-            errors.append(f"{motion_id}: 仍有待补参考图，不能生成最终视频提示词")
+            _report(
+                errors,
+                "{}: 仍有待补参考图，不能生成最终视频提示词",
+                "{}: перед созданием итогового видеопромпта добавьте недостающие изображения",
+                motion_id,
+            )
 
         sends_pictures = bool(governing_input) and not _is_none(governing_input)
         expected_mode = "图生视频" if sends_pictures else "文生视频"
         if _plain(motion_fields.get("生成方式", "")) != expected_mode:
-            errors.append(f"{motion_id}: 生成方式应为{expected_mode}")
+            _report(
+                errors,
+                "{}: 生成方式应为{}",
+                "{}: укажите способ генерации «{}»",
+                motion_id, expected_mode,
+            )
         anchor = _plain(motion_fields.get("开场画面", ""))
         if not sends_pictures:
             if governing_input and not _is_explicit_text_to_video(governing_input):
-                errors.append(
-                    f"{motion_id}: 无真实输入参考图时不能擅自改成文生视频；"
-                    "请先绑定已有图片、列出待补图片，或写「输入参考图：无」"
+                _report(
+                    errors,
+                    "{}: 无真实输入参考图时不能擅自改成文生视频；请先绑定已有图片、列出待补图片，或写「输入参考图：无」",
+                    "{}: для смены режима нужны реальные референсы. Привяжите изображения, перечислите недостающие или явно укажите «Референсы: нет»",
+                    motion_id,
                 )
             if not anchor or anchor == "无":
-                errors.append(f"{motion_id}: 文生视频缺少开场画面")
+                _report(
+                    errors,
+                    "{}: 文生视频缺少开场画面",
+                    "{}: для видео по тексту заполните поле «Первый план»",
+                    motion_id,
+                )
 
     collected_keyframes: list[Optional[str]] = []
     shot_durations: dict[str, Optional[float]] = {}
@@ -3472,7 +3988,7 @@ def validate_documents_with_warnings(
         shot_scene_map[shot_id] = shot_scenes
         shot_seconds = _declared_seconds(_plain(fields.get("时长", "")))
         if _unreadable_seconds(fields.get("时长", "")):
-            errors.append(_duration_format_error(shot_id, fields["时长"]))
+            errors.append(_duration_format_error(shot_id, fields['时长'], russian=isinstance(errors, _RussianDiagnostics)))
         shot_durations[shot_id] = shot_seconds
         motion_seconds = _declared_seconds(motion_duration.get(shot_id, ""))
         if (
@@ -3480,9 +3996,11 @@ def validate_documents_with_warnings(
             and motion_seconds is not None
             and shot_seconds != motion_seconds
         ):
-            errors.append(
-                f"{shot_id}: 分镜时长 {shot_seconds:g} 秒与视频提示词 "
-                f"{motion_seconds:g} 秒不一致；视频提示词时长必须与分镜一致"
+            _report(
+                errors,
+                "{}: 分镜时长 {} 秒与视频提示词 {} 秒不一致；视频提示词时长必须与分镜一致",
+                "{}: длительность в раскадровке {} с отличается от длительности в видеопромпте {} с. Укажите одинаковые значения",
+                shot_id, f'{shot_seconds:g}', f'{motion_seconds:g}',
             )
         image_value = fields.get("图片提示词项", "")
         shot_image_prompt_ids: list[str] = []
@@ -3493,32 +4011,60 @@ def validate_documents_with_warnings(
                 len(image_refs) != len(re.findall(r"\bIMG-[A-Z0-9-]+\b", image_value))
                 or image_remainder
             ):
-                errors.append(f"{shot_id}: 图片提示词项语法不完整")
+                _report(
+                    errors,
+                    "{}: 图片提示词项语法不完整",
+                    "{}: заполните поле «Промпты изображений» по образцу",
+                    shot_id,
+                )
             for image_id, label, _ in image_refs:
                 shot_image_prompt_ids.append(image_id)
                 if not has_images:
                     continue
                 if image_id not in image_headings:
-                    errors.append(f"{shot_id}: IMG 标题不存在: {image_id}")
+                    _report(
+                        errors,
+                        "{}: IMG 标题不存在: {}",
+                        "{}: отсутствует заголовок IMG {}",
+                        shot_id, image_id,
+                    )
                 elif label != image_headings[image_id]:
-                    errors.append(f"{shot_id}: IMG 名称与标题不一致: {image_id}")
+                    _report(
+                        errors,
+                        "{}: IMG 名称与标题不一致: {}",
+                        "{}: название отличается от заголовка IMG {}",
+                        shot_id, image_id,
+                    )
 
         shot_input = fields.get("输入参考图", "")
         shot_input_valid = False
         if not shot_input:
-            errors.append(f"{shot_id}: 缺少输入参考图字段")
+            _report(
+                errors,
+                "{}: 缺少输入参考图字段",
+                "{}: отсутствует поле «Референсы»",
+                shot_id,
+            )
         else:
             before_shot_ref_errors = len(errors)
             _references(shot_input, shot_id, project_root, errors, entries)
             shot_input_valid = len(errors) == before_shot_ref_errors
         if "参考音频" in fields:
-            errors.append(
-                f"{shot_id}: 参考音频写在《视频提示词.md》的 MOTION 条目里，分镜不登记"
+            _report(
+                errors,
+                "{}: 参考音频写在《视频提示词.md》的 MOTION 条目里，分镜不登记",
+                "{}: запишите аудиореференс в MOTION в «Промпты видео.md». Удалите его из раскадровки",
+                shot_id,
             )
 
         basis_value = fields.get("出场设定", "")
         if not basis_value:
-            errors.append(f"{shot_id}: 缺少出场设定字段")
+            _report(
+                errors,
+                "{}: 缺少出场设定字段",
+                "{}: отсутствует поле «В кадре»",
+                shot_id,
+            )
         elif has_visual:
             _visual_basis(
                 basis_value, shot_id, visual_entries, other_headings, errors
@@ -3544,17 +4090,21 @@ def validate_documents_with_warnings(
         keyframe = _copyable_prompt(shot_body, heading="首帧提示词")
         collected_keyframes.append(keyframe)
         if keyframe is None:
-            errors.append(
-                f"{shot_id}: 缺少唯一且非空的首帧提示词"
-                + _copyable_prompt_cause(shot_body, heading="首帧提示词")
+            _report(
+                errors,
+                "{}: 缺少唯一且非空的首帧提示词{}",
+                "{}: нужен один непустой блок «Промпт первого кадра»{}",
+                shot_id, _copyable_prompt_cause(shot_body, heading='首帧提示词', russian=isinstance(errors, _RussianDiagnostics)),
             )
         if _copyable_markers(shot_body, "尾帧提示词"):
             closing = _copyable_prompt(shot_body, heading="尾帧提示词")
             collected_keyframes.append(closing)
             if closing is None:
-                errors.append(
-                    f"{shot_id}: 尾帧提示词不是唯一且非空的可复制正文"
-                    + _copyable_prompt_cause(shot_body, heading="尾帧提示词")
+                _report(
+                    errors,
+                    "{}: 尾帧提示词不是唯一且非空的可复制正文{}",
+                    "{}: нужен один непустой блок «Промпт последнего кадра»{}",
+                    shot_id, _copyable_prompt_cause(shot_body, heading='尾帧提示词', russian=isinstance(errors, _RussianDiagnostics)),
                 )
 
         motion = motion_by_shot.get(shot_id)
@@ -3571,12 +4121,19 @@ def validate_documents_with_warnings(
     for scene_id in scene_headings if has_storyboard else ():
         if scene_id in claimed_scenes or scene_id in unfilmed:
             continue
-        errors.append(
-            f"分镜.md: 场景 {scene_id} 没有对应镜头；"
-            "要拍就写进某一镜的来源，不拍就写进未拍场次并给出理由"
+        _report(
+            errors,
+            "分镜.md: 场景 {} 没有对应镜头；要拍就写进某一镜的来源，不拍就写进未拍场次并给出理由",
+            "Раскадровка.md: у сцены {} нет плана. Укажите её в поле «Источник» или добавьте в «Пропущенные сцены» с причиной",
+            scene_id,
         )
     for scene_id in sorted(set(unfilmed) & claimed_scenes):
-        errors.append(f"分镜.md: 场景 {scene_id} 既有对应镜头又记为未拍")
+        _report(
+            errors,
+            "分镜.md: 场景 {} 既有对应镜头又记为未拍",
+            "Раскадровка.md: для сцены {} есть план, но она отмечена как пропущенная",
+            scene_id,
+        )
 
     group_members = _check_delivery_groups(
         _sections(video, "GROUP"),
@@ -3662,7 +4219,9 @@ def main() -> int:
             print(f"ERROR: {error}")
         return 1
     missing = missing_documents(args.episode) if args.partial else []
-    if len(missing) == len(REQUIRED_DOCUMENTS):
+    if missing and args.episode.resolve().parent.name == "Серии":
+        print(f"OK (частичная проверка): {args.episode}. Пропущены документы: " + ", ".join(RU_NAMES[name] for name in missing))
+    elif len(missing) == len(REQUIRED_DOCUMENTS):
         print(f"OK（局部）: {args.episode}；还没有创作文档，没有可核对的内容")
     elif missing:
         print(f"OK（局部）: {args.episode}；未核对与这些文档相关的规则: {', '.join(missing)}")

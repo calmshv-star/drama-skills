@@ -2902,6 +2902,27 @@ def scaffold_episode(
                 }
             )
 
+    if russian:
+        templates = {
+            "missing_scenes": "Добавьте сцену, например ## {episode}-SC001 ИНТ · Комната · День",
+            "missing_visual_entries": "Добавьте персонажа, образ, локацию или реквизит, например ## Персонаж · Лада",
+            "missing_shots": "Добавьте план, например ## SHOT-{episode}-001 · Взлёт",
+            "unclaimed_scene": "Укажите сцену {id} в источнике плана или в пропущенных сценах",
+            "missing_keyframe_prompt": "Для {id} добавьте один непустой блок «### Промпт первого кадра»",
+            "missing_image_prompt": "Добавьте запись «## {id} · <название>» из раскадровки",
+            "missing_motions": "Добавьте движение, например ## MOTION-{episode}-001 · Взлёт",
+            "missing_motion_for_shot": "Для плана {id} добавьте запись {expected_id}",
+            "orphan_motion": "Запись {id} ссылается на отсутствующий план {shot}",
+        }
+        for gap in gaps:
+            gap["document"] = RU_NAMES[gap["document"]]
+            gap["message"] = templates[gap["kind"]].format(
+                episode=episode, shot=motion_shot_by_id.get(gap.get("id", "")) or "без номера", **gap
+            )
+        categories = {key: label for label, key in _RU_HEADINGS.items()}
+        for entry in visual_entries:
+            entry["category"] = categories.get(entry["category"], entry["category"])
+
     validation = checker.validate_episode_with_warnings(
         episode_dir, root, partial=False
     )

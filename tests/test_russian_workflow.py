@@ -20,6 +20,21 @@ def load(skill: str, script: str) -> ModuleType:
 
 
 class RussianWorkflowTests(unittest.TestCase):
+    def test_new_episode_reports_gaps_in_the_project_language(self) -> None:
+        tool = load("short-drama", "project_tool")
+        with tempfile.TemporaryDirectory() as work:
+            root = Path(work)
+            tool.initialize_project(root, title="Проверка", language="ru-RU", aspect_ratio="9:16")
+            result = tool.scaffold_episode(root, episode="EP002")
+            self.assertEqual(len(result["gaps"]), 4)
+            self.assertIn("EP002-SC001 ИНТ", result["gaps"][0]["message"])
+            for gap in result["gaps"]:
+                self.assertIn(gap["document"], result["created_files"])
+                self.assertNotRegex(gap["message"], "[一-鿿]")
+            self.assertGreaterEqual(len(result["checker_errors"]), 3)
+            for problem in result["checker_errors"]:
+                self.assertNotRegex(problem, "[一-鿿]")
+
     def test_scaffold_and_export_preserve_user_text(self) -> None:
         tool = load("short-drama", "project_tool")
         with tempfile.TemporaryDirectory() as work:
@@ -51,7 +66,10 @@ class RussianWorkflowTests(unittest.TestCase):
                 if path.name == "Раскадровка.md":
                     data = data.replace("EP001-SC001", "EP001-SC009")
                 (episode / path.name).write_text(data, encoding="utf-8")
-            self.assertTrue(any("SC009" in e for e in checker.validate_episode(episode)))
+            problems = checker.validate_episode(episode)
+            self.assertTrue(any("SC009" in e for e in problems))
+            self.assertIn("Сценарий.md", " ".join(problems))
+            self.assertNotRegex(" ".join(problems), "[一-鿿]")
 
     def test_dialogue_is_counted_by_word(self) -> None:
         timing = load("short-drama-write", "duration_estimate")
