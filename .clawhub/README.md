@@ -1,22 +1,21 @@
-# ClawHub distribution
+# Распространение через ClawHub
 
-This directory is the source of truth for publishing this repository's product skills to ClawHub. `publish.json` enumerates every product skill; no workflow may infer publishable entries by scanning directories.
+Этот каталог определяет, какие пользовательские навыки репозитория публикуются в ClawHub. Все они явно перечислены в `publish.json`. Ни один рабочий процесс не должен определять состав публикации сканированием каталогов.
 
-## Rights
+## Права
 
-On 2026-10-03, the zenstory organization creator recorded that they created the organization and that the other contributors agreed to MIT-0 distribution of these skill packages. The source repository license is unchanged. The packager must preserve applicable notices and, when a skill does not carry its own license file, copy the repository-root `LICENSE` into the package as `LICENSE`. This record authorizes packaging; it does not authorize changing an existing ClawHub owner or creating a replacement identity for an existing entry.
+3 октября 2026 года основатель организации zenstory зафиксировал, что создал эту организацию и что другие участники согласились распространять данные пакеты навыков на условиях MIT-0. Лицензия исходного репозитория остаётся прежней. При сборке пакета необходимо сохранять применимые уведомления. Если у навыка нет своего файла лицензии, следует скопировать `LICENSE` из корня репозитория в пакет под именем `LICENSE`. Запись разрешает сборку пакетов. Она не даёт права менять существующего владельца в ClawHub или создавать замену идентификатору уже имеющейся записи.
 
-## Package closure and fingerprint
+## Состав пакета и цифровой отпечаток
 
-Each `include` pattern is relative to that skill's `path`. Paths may not escape the skill directory, follow symlinks, or pull repository-development scripts into a runtime package. `**/*` intentionally includes the skill-local `SKILL.md`, references, scripts, agents, templates, and other runtime assets.
+Каждая маска `include` задаётся относительно `path` соответствующего навыка. Пути не должны выходить за пределы каталога навыка, идти по символическим ссылкам или включать в рабочий пакет служебные скрипты разработки репозитория. Маска `**/*` намеренно охватывает локальный `SKILL.md`, справочники, скрипты, настройки агентов, шаблоны и другие ресурсы для работы навыка.
 
-The canonical packager adds the root license only when needed. Cross-platform integrity uses the exact `{path, sha256, size}` file inventory with original bytes. ClawHub v0.23.3 computes its fingerprint using JavaScript `path.localeCompare()` sorting, so the pinned CLI dry run and write must run on the same runtime. Neither digest includes the publish mode. `packageDigest` locks path-sorted canonical JSON `{path, sha256, size}` records; update the explicit version and regenerate the lock with the pinned central `clawhub_release.py lock` command whenever package bytes or exact companion versions change.
+Штатный сборщик добавляет корневую лицензию только при необходимости. Для проверки целостности между платформами используется точный перечень файлов `{path, sha256, size}` по исходным байтам. ClawHub v0.23.3 при расчёте отпечатка сортирует пути через JavaScript `path.localeCompare()`, поэтому пробный запуск закреплённой версии CLI и фактическую запись выполняй в одной среде исполнения. Режим публикации не входит ни в одну из двух контрольных сумм. `packageDigest` фиксирует отсортированные по пути канонические записи JSON `{path, sha256, size}`. При любом изменении байтов пакета или точных версий связанных пакетов обнови явно заданную версию и заново создай файл фиксации версий командой `clawhub_release.py lock` закреплённой версии общего инструмента.
 
-## Cold start and normal operation
+## Первый запуск и штатная работа
 
-`bootstrapSha` pins the first authorized source snapshot so the initial upload does not wait for a future release. Manual bootstrap, stable releases, and the weekly Monday reconciliation schedule (`17 3 * * 1`, matching `publish-clawhub.yml`) all call the same central writer. Identical owner/slug/version/fingerprint tuples are no-ops; the workflow must fail rather than overwrite a different fingerprint at the same version.
+`bootstrapSha` фиксирует первый разрешённый снимок исходного кода, чтобы первую загрузку можно было выполнить до следующего релиза. Ручная инициализация, стабильные выпуски и еженедельная сверка по понедельникам (`17 3 * * 1`, как в `publish-clawhub.yml`) вызывают один и тот же общий механизм записи. При совпадении владельца, краткого идентификатора (slug), версии и отпечатка изменений нет. Если у той же версии другой отпечаток, процесс должен завершиться ошибкой без перезаписи.
 
-New entries begin at the explicit `1.0.0` semver baseline; known existing entries retain an owner-qualified current/target version instead of being reset. Before the first write, the organization-level dry run reconciles every version with the existing ClawHub identity. `publisher: worldwonderer` is also subject to owner-qualified resolution before a write.
+Новые записи начинаются с явно заданной семантической версии `1.0.0`. Для известных записей сохраняются текущая и целевая версии с учётом владельца, без сброса. Перед первой записью пробный запуск на уровне организации сверяет каждую версию с существующей записью в ClawHub. Для `publisher: worldwonderer` перед записью также обязательно установить соответствие с учётом владельца.
 
-`supportedRuntimes` remains empty until that exact package has been exercised on the runtime; publication alone is not runtime verification. `runtimeDependsOn` records declared host/binary prerequisites but is not a verification claim.
-
+Оставляй `supportedRuntimes` пустым, пока именно этот пакет не проверен запуском в конкретной среде. Одной публикации для этого недостаточно. В `runtimeDependsOn` перечислены заявленные требования к хосту и исполняемым программам. Это поле не подтверждает прохождение проверки.
