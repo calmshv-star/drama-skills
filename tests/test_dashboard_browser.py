@@ -131,9 +131,9 @@ class CreatorDeskBrowserTests(Browser, unittest.TestCase):
         self.assertEqual(
             todos.evaluate_all("nodes => nodes.map((node) => node.dataset.ep)"), ["EP001", "EP002", "EP003"]
         )
-        expect(todos.first).to_contain_text("必须改")
+        expect(todos.first).to_contain_text("Обязательные правки")
         # Series status badge derives from actual episode progress instead of staying stuck on 创作中.
-        expect(page.locator(".hero-t .eyebrow")).to_have_text("全剧 · 需要修改")
+        expect(page.locator(".hero-t .eyebrow")).to_have_text("Сериал · Нужны правки")
         rows.nth(1).click()
         page.wait_for_function("() => location.hash === '#/EP002'")
 
@@ -160,27 +160,28 @@ class CreatorDeskBrowserTests(Browser, unittest.TestCase):
     def test_copy_to_assistant_puts_a_request_on_the_clipboard_instead_of_producing(self) -> None:
         page = self.open()
         page.context.grant_permissions(["clipboard-read", "clipboard-write"], origin=self.origin)
-        page.locator("#nextSteps .todo").first.get_by_role("button", name="复制给助手").click()
-        expect(page.locator("#toast")).to_contain_text("已复制")
+        page.locator("#nextSteps .todo").first.get_by_role("button", name="Для ассистента").click()
+        expect(page.locator("#toast")).to_contain_text("Скопировано")
         self.assertEqual(
             page.evaluate("() => navigator.clipboard.readText()"),
-            "请按 EP001 的审查意见，先改必须改的 1 条（REV-001）。",
+            "В серии EP001 сначала внеси обязательные правки по результатам проверки (REV-001).",
         )
 
     def test_the_stage_bar_is_the_episodes_progress(self) -> None:
         page = self.open(route="#/EP001")
+        self.assertEqual(page.locator("html").get_attribute("lang"), "ru")
         tabs = page.locator("#stagebar .tab")
         self.assertEqual(
             tabs.evaluate_all("nodes => nodes.map((node) => node.querySelector('.lbl').textContent)"),
-            ["概况", "剧本", "设定", "分镜", "提示词", "成片", "审查"],
+            ["Обзор", "Сценарий", "Визуал", "Раскадровка", "Промпты", "Видео", "Проверка"],
         )
-        expect(page.locator('#stagebar [data-stage="board"] .meta')).to_have_text("22 镜")
+        expect(page.locator('#stagebar [data-stage="board"] .meta')).to_have_text("22 кадра")
         expect(page.locator('#stagebar [data-stage="review"] .dot')).to_have_class("dot warn")
         page.locator('#stagebar [data-stage="script"]').click()
         page.wait_for_function("() => location.hash === '#/EP001/script'")
         expect(page.locator('#stagebar [aria-current="page"]')).to_have_attribute("data-stage", "script")
         self.go(page, "#/EP002")
-        expect(page.locator('#stagebar [data-stage="board"] .meta')).to_have_text("未写")
+        expect(page.locator('#stagebar [data-stage="board"] .meta')).to_have_text("Нет")
 
     def test_rhythm_strip_is_proportional_and_metrics_follow_the_profile(self) -> None:
         page = self.open(route="#/EP001/board")
@@ -193,10 +194,10 @@ class CreatorDeskBrowserTests(Browser, unittest.TestCase):
         expect(page.locator(".sb .cl")).to_have_count(11)
         cards = page.locator("#boardMetrics .gauge")
         # A target without a tolerance is reported as a distance, not judged.
-        expect(cards.nth(0)).to_contain_text(re.compile(r"目标 60 秒 · (多|少) [\d.]+ 秒"))
+        expect(cards.nth(0)).to_contain_text(re.compile(r"Цель 60 с · (дольше на|короче на) [\d.]+ с"))
         expect(cards.nth(0).locator(".status")).to_have_count(0)
         expect(cards.nth(2)).to_contain_text("50%")
-        expect(cards.nth(3)).to_contain_text("留意")
+        expect(cards.nth(3)).to_contain_text("Проверить")
         # The one bound start frame is shown; the others are shot-size diagrams.
         expect(page.locator(".shot .thumb img")).to_have_count(1)
 
@@ -241,7 +242,7 @@ class CreatorDeskBrowserTests(Browser, unittest.TestCase):
         expect(card.locator(".pstrip i")).to_have_count(22)
         expect(card.locator(".pstrip i.lk")).to_have_count(11)
         expect(page.locator(".era .p")).to_have_text("当下（2020 年代）")
-        card.get_by_role("link", name="在分镜里筛出").click()
+        card.get_by_role("link", name="К кадрам").click()
         page.wait_for_function("() => location.hash.startsWith('#/EP001/board?entity=')")
         expect(page.locator(".filter-note")).to_contain_text("江晨")
         expect(page.locator(".shot")).to_have_count(13)
@@ -252,11 +253,11 @@ class CreatorDeskBrowserTests(Browser, unittest.TestCase):
         source = (EXAMPLE / "视频提示词.md").read_text(encoding="utf-8").split("\n")
         first = source[source.index("### 可复制提示词") + 1][2:]
         expect(page.locator("#copyProgress")).to_have_text("0 / 22")
-        page.locator(".copybar").get_by_role("button", name="复制下一条").click()
+        page.locator(".copybar").get_by_role("button", name="Следующий").click()
         expect(page.locator("#copyProgress")).to_have_text("1 / 22")
         self.assertEqual(page.evaluate("() => navigator.clipboard.readText()"), first)
         expect(page.locator('.pcard[data-key="MOTION-EP001-001"]')).to_have_class(re.compile(r"\bcopied\b"))
-        page.get_by_role("button", name="清除标记").click()
+        page.get_by_role("button", name="Сбросить метки").click()
         expect(page.locator("#copyProgress")).to_have_text("0 / 22")
 
     def test_film_view_lays_the_cut_list_on_a_timeline(self) -> None:
@@ -295,9 +296,9 @@ class CreatorDeskBrowserTests(Browser, unittest.TestCase):
         # The last cut's line is a J-cut: it is heard before its picture starts.
         cut_left = page.locator(".tl-cut").nth(2).evaluate("node => node.getBoundingClientRect().left")
         self.assertLess(lefts[-1], cut_left)
-        expect(page.locator("#r-CUT-EP001-002")).to_contain_text("静帧 · 推近 2.5%/秒")
+        expect(page.locator("#r-CUT-EP001-002")).to_contain_text("Стоп-кадр · Наезд 2.5%/с")
         expect(page.locator("#r-CUT-EP001-002")).to_contain_text("S_room.mp3")
-        expect(page.locator("#r-CUT-EP001-003")).to_contain_text("静帧 · 固定")
+        expect(page.locator("#r-CUT-EP001-003")).to_contain_text("Стоп-кадр · Без движения")
         expect(page.locator("#r-CUT-EP001-002")).to_contain_text("L02.mp3")
 
     def test_review_findings_link_to_where_they_are(self) -> None:
@@ -305,7 +306,7 @@ class CreatorDeskBrowserTests(Browser, unittest.TestCase):
         finding = page.locator("#f-REV-001")
         expect(finding).to_contain_text("先给周薄森半拍停顿")
         self.assertNotIn("STY-14", page.locator("#view").inner_text())
-        finding.get_by_role("link", name="镜 011").click()
+        finding.get_by_role("link", name="Кадр 011").click()
         page.wait_for_function("() => location.hash === '#/EP001/board/SHOT-EP001-011'")
         expect(page.locator("#inspector .refstate.must")).to_contain_text("空白才好")
         self.go(page, "#/EP001/review")
@@ -329,8 +330,8 @@ class CreatorDeskBrowserTests(Browser, unittest.TestCase):
 
     def test_editing_saves_markdown_and_refuses_to_overwrite_a_newer_file(self) -> None:
         page = self.open(route="#/EP001/board/SHOT-EP001-011")
-        page.get_by_role("link", name="在分镜.md 里编辑这一镜").click()
-        expect(page.locator("#editState")).to_have_text("已载入")
+        page.get_by_role("link", name="Править кадр").click()
+        expect(page.locator("#editState")).to_have_text("Загружено")
         editor = page.locator("#editor")
         caret = editor.evaluate("node => node.value.slice(node.selectionStart, node.selectionStart + 18)")
         self.assertEqual(caret, "## SHOT-EP001-011 ")
@@ -343,11 +344,11 @@ class CreatorDeskBrowserTests(Browser, unittest.TestCase):
         expect(page.locator("#saveError")).to_have_attribute("data-conflict", "1")
         self.assertIn("别处的修改", path.read_text(encoding="utf-8"))
         page.once("dialog", lambda dialog: dialog.accept())
-        page.get_by_role("button", name="载入磁盘版本").click()
-        expect(page.locator("#editState")).to_have_text("已载入")
+        page.get_by_role("button", name="Загрузить с диска").click()
+        expect(page.locator("#editState")).to_have_text("Загружено")
         editor.evaluate("node => { node.value = node.value.replace('## SHOT-EP001-011 · 冷茶', '## SHOT-EP001-011 · 凉茶'); node.dispatchEvent(new Event('input')); }")
-        page.get_by_role("button", name="保存").click()
-        expect(page.locator("#editState")).to_contain_text("已保存")
+        page.get_by_role("button", name="Сохранить").click()
+        expect(page.locator("#editState")).to_contain_text("Сохранено")
         saved = path.read_text(encoding="utf-8")
         self.assertIn("## SHOT-EP001-011 · 凉茶", saved)
         self.assertIn("别处的修改", saved)
@@ -386,16 +387,16 @@ class CreatorDeskBrowserTests(Browser, unittest.TestCase):
         # Prompts stage bar count matches all sub-tabs including keyframes.
         self.go(page, "#/EP001/prompts/video")
         stage_prompts = page.locator('#stagebar [data-stage="prompts"] .meta').inner_text()
-        self.assertEqual(stage_prompts, "48 条")
-        # Overview maps motion_comic -> 二维动态漫 and review summary includes 可以更好.
+        self.assertEqual(stage_prompts, "48")
+        # Overview maps motion_comic -> Анимированный комикс and review summary includes 可以更好.
         self.go(page, "#/")
-        expect(page.locator(".profile")).to_contain_text("二维动态漫")
+        expect(page.locator(".profile")).to_contain_text("Анимированный комикс")
         self.assertNotIn("motion_comic", page.locator("#view").inner_text())
         self.go(page, "#/EP001")
-        expect(page.locator(".pipeline")).to_contain_text("可以更好 1")
+        expect(page.locator(".pipeline")).to_contain_text("идеи 1")
         # Review page subtitle no longer contradicts 编辑原文.
         self.go(page, "#/EP001/review")
-        self.assertNotIn("只读；修改请交给助手", page.locator(".head .sub").inner_text())
+        self.assertNotIn("Только чтение. Просите ассистента внести изменения.", page.locator(".head .sub").inner_text())
         # 390x844 mobile: theme button visible & working; board metrics are 2x2 with .rule visible.
         mobile = self.open(390, 844, route="#/EP001/board")
         theme_btn = mobile.locator(".theme-btn")
@@ -433,15 +434,15 @@ class CreatorDeskBrowserTests(Browser, unittest.TestCase):
         page = self.open(route="#/EP001/board")
         card = page.locator('#c-SHOT-EP001-004')
         expect(card.locator(".thumb.thumb-missing")).to_have_count(1)
-        expect(card.locator(".missing-badge")).to_contain_text("缺图")
+        expect(card.locator(".missing-badge")).to_contain_text("Нет файла")
         card.click()
         drawer = page.locator("#inspector")
-        expect(drawer.locator(".ins-media-note.missing")).to_contain_text("起始帧文件缺失")
-        expect(drawer.locator(".refstate.missing")).to_contain_text("起始帧文件缺失")
+        expect(drawer.locator(".ins-media-note.missing")).to_contain_text("Нет начального кадра")
+        expect(drawer.locator(".refstate.missing")).to_contain_text("Нет начального кадра")
         expect(drawer.locator(".refstate.missing")).to_contain_text("missing-frame.png")
         # Contrast with an unbound text-to-video shot.
         self.go(page, "#/EP001/board/SHOT-EP001-005")
-        expect(drawer.locator(".ins-media-note")).to_contain_text("文生视频")
+        expect(drawer.locator(".ins-media-note")).to_contain_text("Видео по тексту")
 
     def test_hot_reload_zero_change_silent_in_place_and_drawer_focus_preservation(self) -> None:
         board_path = self.project / "剧集/EP001/分镜.md"
@@ -530,7 +531,7 @@ class CreatorDeskBrowserTests(Browser, unittest.TestCase):
 
         page = self.open(route=f"#/edit?path={quote('剧集/EP001/剧本.md')}")
         page.context.grant_permissions(["clipboard-read", "clipboard-write"], origin=self.origin)
-        expect(page.locator("#editState")).to_have_text("已载入")
+        expect(page.locator("#editState")).to_have_text("Загружено")
         editor = page.locator("#editor")
         editor.focus()
 
@@ -539,7 +540,7 @@ class CreatorDeskBrowserTests(Browser, unittest.TestCase):
         page.evaluate("() => document.dispatchEvent(new Event('visibilitychange'))")
         expect(page.locator("#externalUpdateBanner")).to_be_visible()
         self.assertEqual(page.evaluate("() => document.activeElement?.id"), "editor")
-        page.get_by_role("button", name="载入新版").click()
+        page.get_by_role("button", name="Загрузить новую версию").click()
         expect(page.locator("#externalUpdateBanner")).to_have_count(0)
         self.assertIn("外部新版", editor.input_value())
 
@@ -551,17 +552,17 @@ class CreatorDeskBrowserTests(Browser, unittest.TestCase):
         page.keyboard.press("Control+s")
         conflict = page.locator("#saveError")
         expect(conflict).to_have_attribute("data-conflict", "1")
-        expect(conflict.get_by_role("button", name="复制我的修改")).to_be_visible()
-        expect(conflict.get_by_role("button", name="载入磁盘版本")).to_be_visible()
-        expect(conflict.get_by_role("button", name="以我的修改覆盖保存")).to_be_visible()
+        expect(conflict.get_by_role("button", name="Копировать мои правки")).to_be_visible()
+        expect(conflict.get_by_role("button", name="Загрузить с диска")).to_be_visible()
+        expect(conflict.get_by_role("button", name="Заменить моей версией")).to_be_visible()
         self.assertNotEqual(
             page.evaluate("() => document.activeElement?.dataset?.act || ''"),
             "force-save",
         )
-        conflict.get_by_role("button", name="复制我的修改").click()
+        conflict.get_by_role("button", name="Копировать мои правки").click()
         self.assertIn("我的修改", page.evaluate("() => navigator.clipboard.readText()"))
-        conflict.get_by_role("button", name="以我的修改覆盖保存").click()
-        expect(page.locator("#editState")).to_contain_text("已保存")
+        conflict.get_by_role("button", name="Заменить моей версией").click()
+        expect(page.locator("#editState")).to_contain_text("Сохранено")
         expect(page.locator("#saveError")).to_have_count(0)
         self.assertIn("我的修改", path.read_text(encoding="utf-8"))
 
@@ -579,10 +580,10 @@ class CreatorDeskBrowserTests(Browser, unittest.TestCase):
         # 2. Inspector drawer exposes edit & prompt copy above the fold.
         page.locator('.shot[data-shot="SHOT-EP001-001"]').click()
         page.wait_for_function("() => location.hash === '#/EP001/board/SHOT-EP001-001'")
-        edit_box = page.locator("#inspector").get_by_role("link", name="在分镜.md 里编辑这一镜").bounding_box()
+        edit_box = page.locator("#inspector").get_by_role("link", name="Править кадр").bounding_box()
         self.assertIsNotNone(edit_box)
         self.assertLess(edit_box["y"] + edit_box["height"], 900)
-        expect(page.locator("#inspector .ins-quick").get_by_role("button", name="复制提示词")).to_be_visible()
+        expect(page.locator("#inspector .ins-quick").get_by_role("button", name="Копировать промпт")).to_be_visible()
 
         # 3. Review cards drop the heavy left stripe.
         self.go(page, "#/EP001/review")
@@ -596,7 +597,7 @@ class CreatorDeskBrowserTests(Browser, unittest.TestCase):
         page.wait_for_function("() => location.hash === '#/EP001/script'")
         page.locator('[data-view="script"] .page .slug').first.dblclick()
         page.wait_for_function("() => location.hash.startsWith('#/edit?') && location.hash.includes('at=EP001-SC001')")
-        expect(page.locator("#editState")).to_have_text("已载入")
+        expect(page.locator("#editState")).to_have_text("Загружено")
 
         # 5. Micro-defect #1: 409 conflict card suppresses duplicate #externalUpdateBanner even across polls.
         script_path = self.project / "剧集/EP001/剧本.md"
@@ -704,17 +705,17 @@ class MusicPromptsBrowserTests(Browser, unittest.TestCase):
         page.context.grant_permissions(["clipboard-read", "clipboard-write"], origin=self.origin)
 
         # Tab counter, dedicated section, copybar progress, and anchor card.
-        expect(page.locator('.seg a[aria-current="page"]')).to_contain_text("视频 22 · 配乐 1")
-        expect(page.locator("#musicPromptsSection h3")).to_have_text("成片配乐")
+        expect(page.locator('.seg a[aria-current="page"]')).to_contain_text("Видео 22 · Музыка 1")
+        expect(page.locator("#musicPromptsSection h3")).to_have_text("Музыка серии")
         expect(page.locator("#copyProgress")).to_have_text("0 / 23")
 
         card = page.locator("#p-MUSIC-EP001-01")
         expect(card).to_be_visible()
         expect(card).to_contain_text("监控室悬疑铺底")
-        expect(card).to_contain_text("情绪与乐器：冷峻克制、低频脉冲合成器、轻拨大提琴")
-        expect(card).to_contain_text("风格：暗黑极简悬疑")
-        expect(card).to_contain_text("禁用：人声哼唱、欢快鼓点")
-        expect(card).to_contain_text("22 秒")
+        expect(card).to_contain_text("Настроение и инструменты · 冷峻克制、低频脉冲合成器、轻拨大提琴")
+        expect(card).to_contain_text("Стиль · 暗黑极简悬疑")
+        expect(card).to_contain_text("Исключить · 人声哼唱、欢快鼓点")
+        expect(card).to_contain_text("22 с")
 
         # XSS guard: raw HTML/script payloads stay text, never elements or executed scripts.
         self.assertEqual(page.locator("#pwn, #pwn2").count(), 0)
@@ -727,7 +728,7 @@ class MusicPromptsBrowserTests(Browser, unittest.TestCase):
         expect(page.locator("#copyProgress")).to_have_text("1 / 23")
         self.assertEqual(page.evaluate("() => navigator.clipboard.readText()"), self.MUSIC_PROMPT_BODY)
         expect(card).to_have_class(re.compile(r"\bcopied\b"))
-        page.get_by_role("button", name="清除标记").click()
+        page.get_by_role("button", name="Сбросить метки").click()
         expect(page.locator("#copyProgress")).to_have_text("0 / 23")
 
         # Navigate away and jump back via Cmd/Ctrl+K search matching - 情绪与乐器：.
@@ -735,7 +736,7 @@ class MusicPromptsBrowserTests(Browser, unittest.TestCase):
         page.keyboard.press("Control+k")
         expect(page.locator("#palette")).to_be_visible()
         page.fill("#palq", "轻拨大提琴")
-        hit = page.locator(".pal-item", has_text="配乐 01").first
+        hit = page.locator(".pal-item", has_text="Музыка 01").first
         expect(hit).to_be_visible()
         hit.click()
         page.wait_for_function("() => location.hash === '#/EP001/prompts/video?id=MUSIC-EP001-01'")
@@ -816,10 +817,10 @@ class PlainProjectBrowserTests(Browser, unittest.TestCase):
         page = self.open()
         value = page.locator("#projectSelect option", has_text="空项目").get_attribute("value")
         page.select_option("#projectSelect", value)
-        expect(page.locator(".matrix-wrap, .empty").first).to_contain_text("还没有分集")
+        expect(page.locator(".matrix-wrap, .empty").first).to_contain_text("Пока нет серий")
         expect(page.locator("#view")).to_have_attribute("data-state", "ready")
 
-    def test_invalid_projects_payload_shows_creator_safe_chinese_error(self) -> None:
+    def test_invalid_projects_payload_shows_creator_safe_russian_error(self) -> None:
         context = self.browser.new_context(viewport={"width": 861, "height": 650})
         self.addCleanup(context.close)
         page = context.new_page()
@@ -828,7 +829,7 @@ class PlainProjectBrowserTests(Browser, unittest.TestCase):
             lambda route: route.fulfill(status=200, content_type="application/json", body=json.dumps({"projects": None})),
         )
         page.goto(self.url)
-        expect(page.locator("#notices")).to_contain_text("无效")
+        expect(page.locator("#notices")).to_contain_text("некорректные данные")
         self.assertNotIn("Cannot read properties", page.locator("#notices").inner_text())
 
 

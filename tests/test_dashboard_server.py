@@ -1423,17 +1423,17 @@ process.stdout.write(JSON.stringify(result));
         completed = run_node(script)
         result = json.loads(completed.stdout)
 
-        self.assertEqual(result["draft"], ["创作中", "neutral"])
-        self.assertEqual(result["pending"], ["待你确认", "warning"])
-        self.assertEqual(result["pendingBlocked"], ["待你确认", "warning"])
-        self.assertEqual(result["rejected"], ["需要修改", "danger"])
-        self.assertEqual(result["revise"], ["需要修改", "danger"])
-        self.assertEqual(result["stale"], ["需要更新", "warning"])
-        self.assertEqual(result["accepted"], ["已采用", "success"])
-        self.assertEqual(result["ready"], ["可以导出", "success"])
-        self.assertEqual(result["mixedDelivery"], ["已采用", "neutral"])
-        self.assertEqual(result["failed"], ["需要修改", "danger"])
-        self.assertEqual(result["recovery"], ["需要更新", "warning"])
+        self.assertEqual(result["draft"], ["В работе", "neutral"])
+        self.assertEqual(result["pending"], ["Ждёт подтверждения", "warning"])
+        self.assertEqual(result["pendingBlocked"], ["Ждёт подтверждения", "warning"])
+        self.assertEqual(result["rejected"], ["Нужны правки", "danger"])
+        self.assertEqual(result["revise"], ["Нужны правки", "danger"])
+        self.assertEqual(result["stale"], ["Нужно обновить", "warning"])
+        self.assertEqual(result["accepted"], ["Принято", "success"])
+        self.assertEqual(result["ready"], ["Можно экспортировать", "success"])
+        self.assertEqual(result["mixedDelivery"], ["Принято", "neutral"])
+        self.assertEqual(result["failed"], ["Нужны правки", "danger"])
+        self.assertEqual(result["recovery"], ["Нужно обновить", "warning"])
         self.assertFalse(result["typedDuringSave"])
 
     @unittest.skipUnless(has_node(), "Node.js is unavailable")
@@ -1778,7 +1778,7 @@ process.stdout.write(JSON.stringify({json.dumps(paths)}.map(logic.fileLabel)));
 """
         self.assertEqual(
             json.loads(run_node(script).stdout),
-            ["SHOT-EP001-001.png", "EP001-审查", "Scene_Notes", "分镜", "核心设定"],
+            ["SHOT-EP001-001.png", "EP001-Проверка", "Scene_Notes", "Раскадровка", "Основа истории"],
         )
 
     @unittest.skipUnless(has_node(), "Node.js is unavailable")
@@ -1874,7 +1874,7 @@ process.stdout.write(JSON.stringify([
         self.assertNotIn("file changed", translated)
         self.assertNotIn("not writable", busy)
         self.assertEqual(passthrough, "an unmapped message")
-        self.assertEqual(guarded, "未命名短剧")
+        self.assertEqual(guarded, "Сериал без названия")
         self.assertEqual(kept, "逆光告白")
 
 
@@ -3326,8 +3326,8 @@ class FrontendLogicTests(unittest.TestCase):
             " done: logic.nextFor(rows[4]).kind}));"
         )
         self.assertEqual([item[:2] for item in result["todos"]], [["EP004", "fix"], ["EP002", "write"], ["EP001", "cut"]])
-        self.assertIn("REV-001、REV-002", result["todos"][0][2])
-        self.assertIn("视觉设定.md", result["todos"][1][2])
+        self.assertIn("REV-001, REV-002", result["todos"][0][2])
+        self.assertIn("Визуальные настройки.md", result["todos"][1][2])
         self.assertEqual(result["done"], "done")
 
     def test_routes_address_every_view(self) -> None:
@@ -3343,6 +3343,35 @@ class FrontendLogicTests(unittest.TestCase):
         self.assertEqual(result[3], ["episode", "EP1000", "settings", "江晨", None])
         self.assertEqual([result[4][0], result[5][0], result[6][0]], ["files", "edit", "overview"])
         self.assertEqual(result[7:], ["#/EP001/board", "#/EP001/review", "#/"])
+
+    def test_russian_documents_round_trip_to_stages_and_use_local_plural_forms(self) -> None:
+        result = self.run_app(
+            """
+const files = [
+    "Серии/EP001/Сценарий.md", "Серии/EP001/Визуальные настройки.md",
+    "Серии/EP001/Раскадровка.md", "Серии/EP001/Промпты изображений.md",
+    "Серии/EP001/Промпты видео.md", "Серии/EP001/Монтажный лист.md",
+    "Проверка/EP001-Проверка.md",
+];
+const counts = [1, 2, 5, 11, 21, 112].map(shots =>
+  logic.stageMeta({ shots, has: { board: true }, review: {} }, null).board
+);
+process.stdout.write(JSON.stringify({
+    routes: files.map(logic.viewForPath),
+    sections: files.map(path => logic.creatorSection(path)),
+    counts,
+}));
+"""
+        )
+        self.assertEqual(
+            result["routes"],
+            [f"#/EP001/{part}" for part in ("script", "settings", "board", "prompts/image", "prompts/video", "film", "review")],
+        )
+        self.assertEqual(
+            result["sections"],
+            ["story", "cast", "storyboard", "prompts", "prompts", "production", "review"],
+        )
+        self.assertEqual(result["counts"], ["1 кадр", "2 кадра", "5 кадров", "11 кадров", "21 кадр", "112 кадров"])
 
     def test_rhythm_checks_compare_only_against_an_accepted_profile(self) -> None:
         metrics = {"shots": 22, "seconds": 62, "avg": 2.82, "close": 0.5, "vo": 0.35}
@@ -3413,17 +3442,17 @@ class FrontendLogicTests(unittest.TestCase):
         self.assertEqual(result["checks"], [])
         self.assertEqual(
             result["rows"],
-            [["制作形态", "Q 版表达"], ["第一个钩子最迟", "3 秒"]],
+            [["Формат", "Q 版表达"], ["Первая зацепка до", "3 с"]],
         )
         serialized = json.dumps(result, ensure_ascii=False)
-        for bad_token in ("undefined", "NaN", "0 秒"):
+        for bad_token in ("undefined", "NaN", "0 с"):
             self.assertNotIn(bad_token, serialized)
         self.assertEqual(
             result["units"],
             [
-                ["kf-SHOT-EP001-001", "首帧", "first frame prompt"],
-                ["ckf-SHOT-EP001-001", "尾帧", "closing frame prompt"],
-                ["kf-SHOT-EP001-002", "首帧", "only first frame"],
+                ["kf-SHOT-EP001-001", "Первый кадр", "first frame prompt"],
+                ["ckf-SHOT-EP001-001", "Последний кадр", "closing frame prompt"],
+                ["kf-SHOT-EP001-002", "Первый кадр", "only first frame"],
             ],
         )
         self.assertEqual(result["multiLocks"], ["L1", "L2"])
@@ -3484,15 +3513,15 @@ class FrontendLogicTests(unittest.TestCase):
         self.assertEqual(
             result["steps"],
             [
-                ["write", "写图片提示词"],
-                ["cut", "出片后写剪辑单"],
-                ["write", "写视频提示词"],
-                ["review", "审查这一集"],
+                ["write", "Подготовить промпты изображений"],
+                ["cut", "Составить монтажный лист после генерации"],
+                ["write", "Подготовить промпты видео"],
+                ["review", "Проверить серию"],
             ],
         )
         self.assertEqual(
             result["aspects"],
-            ["竖屏 9:16", "横屏 16:9", "方画幅 1:1", "画幅 cinema", ""],
+            ["Вертикально 9:16", "Горизонтально 16:9", "Квадрат 1:1", "Формат cinema", ""],
         )
 
     def test_round_three_highlight_category_scoped_presence_and_provisional_review(self) -> None:
@@ -3678,13 +3707,13 @@ process.stdout.write(JSON.stringify({
   nextKinds: rows.map((r) => [logic.nextFor(r).kind, logic.nextFor(r).text]),
   reviewStages: rows.map((r) => logic.stageState(r, 'review')),
   reviewPipOn: rows.map((r) => logic.pips(r).endsWith('<i class="on"></i></span>')),
-  ep001OverviewReviewWarn: epRowHtml('EP001').includes('pip warn" title="审查'),
-  ep004OverviewReviewOn: epRowHtml('EP004').includes('pip on" title="审查'),
-  ep001OverviewHasExport: epRowHtml('EP001').includes('可以导出'),
-  ep004OverviewHasExport: epRowHtml('EP004').includes('可以导出'),
-  reviseEpHasExport: reviseEpHtml.includes('可以导出'),
-  filmHasGrain: filmHtml.includes('颗粒 3'),
-  filmHasShotMatch: filmHtml.includes('接镜匹配'),
+  ep001OverviewReviewWarn: epRowHtml('EP001').includes('pip warn" title="Проверка'),
+  ep004OverviewReviewOn: epRowHtml('EP004').includes('pip on" title="Проверка'),
+  ep001OverviewHasExport: epRowHtml('EP001').includes('Можно экспортировать'),
+  ep004OverviewHasExport: epRowHtml('EP004').includes('Можно экспортировать'),
+  reviseEpHasExport: reviseEpHtml.includes('Можно экспортировать'),
+  filmHasGrain: filmHtml.includes('Зерно 3'),
+  filmHasShotMatch: filmHtml.includes('Согласование кадров'),
   groupSecondShotMapped: Boolean(groupCtx.clipByShot['SHOT-EP001-012']),
   filterAfterDeepLink: logic.S.reviewFilter,
   deepLinkShowsRev002: reviewDeepHtml.includes('建议项可见'),
@@ -3697,8 +3726,8 @@ process.stdout.write(JSON.stringify({
         )
         self.assertEqual([item[0] for item in result["nextKinds"]], ["fix", "fix", "review", "done"])
         for kind, text in result["nextKinds"][:3]:
-            self.assertNotEqual(text, "可以导出", (kind, text))
-        self.assertEqual(result["nextKinds"][3][1], "可以导出")
+            self.assertNotEqual(text, "Можно экспортировать", (kind, text))
+        self.assertEqual(result["nextKinds"][3][1], "Можно экспортировать")
         self.assertEqual(result["reviewStages"], ["warn", "warn", "warn", "on"])
         self.assertEqual(result["reviewPipOn"], [False, False, False, True])
         self.assertTrue(result["ep001OverviewReviewWarn"])
@@ -3888,20 +3917,20 @@ console.log(JSON.stringify({ html, meta, epHome }));
         self.assertIn('id="musicPromptsSection"', html)
         self.assertIn('id="p-MUSIC-EP001-01"', html)
         self.assertIn('data-prompt-id="MUSIC-EP001-01"', html)
-        self.assertIn("视频 1 · 配乐 1", html)
+        self.assertIn("Видео 1 · Музыка 1", html)
         self.assertIn("0 / 2", html)
-        self.assertIn("情绪与乐器：冷峻克制、轻拨大提琴&lt;script&gt;", html)
-        self.assertIn("禁用：欢快鼓点", html)
-        self.assertIn("风格：极简悬疑", html)
-        self.assertIn("节奏：慢速脉冲", html)
-        self.assertIn("备注：末2s淡出", html)
+        self.assertIn("Настроение и инструменты · 冷峻克制、轻拨大提琴&lt;script&gt;", html)
+        self.assertIn("Исключить · 欢快鼓点", html)
+        self.assertIn("Стиль · 极简悬疑", html)
+        self.assertIn("Ритм · 慢速脉冲", html)
+        self.assertIn("Заметки · 末2s淡出", html)
         self.assertNotIn('<img id="pwn"', html)
         self.assertNotIn("<script>", html)
         self.assertNotIn("<svg onload=", html)
         # Jumping via ?id=MUSIC-EP001-01 expands the target card (no clamp class).
         self.assertIn('<div class="ptext " data-act="expand">Dark suspense underscore', html)
-        self.assertEqual(result["meta"]["prompts"], "2 条")
-        self.assertIn("配乐 1 条", result["epHome"])
+        self.assertEqual(result["meta"]["prompts"], "2")
+        self.assertIn("музыка 1", result["epHome"])
 
     def test_dashboard_status_badge_cut_duration_prompt_fallback_film_seek_and_async_races(self) -> None:
         result = self.run_app(
@@ -4028,7 +4057,7 @@ const okResp = (data) => ({ ok: true, status: 200, json: async () => data });
     statusFix,
     statusWarn,
     statusWip,
-    overviewHasReadyBadge: overviewDone.includes('全剧 · 可以导出'),
+    overviewHasReadyBadge: overviewDone.includes('Сериал · Можно экспортировать'),
     overviewHasCutDuration: overviewDone.includes('1:02'),
     promptsWrapCount: (unreadablePrompts.match(/class="wrap"/g) || []).length,
     promptsNoticeCount: (unreadablePrompts.match(/class="notice"/g) || []).length,
@@ -4046,10 +4075,10 @@ const okResp = (data) => ({ ok: true, status: 200, json: async () => data });
 })();
 """
         )
-        self.assertEqual(result["statusDone"], ["可以导出", "success"])
-        self.assertEqual(result["statusFix"], ["需要修改", "danger"])
-        self.assertEqual(result["statusWarn"], ["待你确认", "warning"])
-        self.assertEqual(result["statusWip"], ["创作中", "neutral"])
+        self.assertEqual(result["statusDone"], ["Можно экспортировать", "success"])
+        self.assertEqual(result["statusFix"], ["Нужны правки", "danger"])
+        self.assertEqual(result["statusWarn"], ["Ждёт подтверждения", "warning"])
+        self.assertEqual(result["statusWip"], ["В работе", "neutral"])
         self.assertTrue(result["overviewHasReadyBadge"])
         self.assertTrue(result["overviewHasCutDuration"])
         self.assertEqual(result["promptsWrapCount"], 1)
@@ -4218,15 +4247,15 @@ process.stdout.write(JSON.stringify({ forms, titles, abbr, sf, meta }));
         )
         self.assertEqual(
             result["forms"],
-            ["二维动态漫", "国漫二次元", "实拍", "风格化三维", "水墨笔触", "Q版表达", "custom_style"],
+            ["Анимированный комикс", "Китайская 2D-анимация", "Игровое кино", "Стилизованная 3D-анимация", "Тушь и размывка", "Чиби", "custom_style"],
         )
-        self.assertEqual(result["titles"], ["未开始", "未命名", "开局"])
-        self.assertEqual(result["abbr"], ["M010", "镜 010", "图 001", "配乐 01", "组 01"])
+        self.assertEqual(result["titles"], ["Не начата", "Без названия", "开局"])
+        self.assertEqual(result["abbr"], ["M010", "Кадр 010", "Рис. 001", "Музыка 01", "Группа 01"])
         self.assertEqual(result["sf"][0], "bound_ok")
         self.assertEqual(result["sf"][1]["state"], "bound_missing")
         self.assertEqual(result["sf"][1]["missingPath"], "missing.png")
         self.assertEqual(result["sf"][2], "unbound")
-        self.assertEqual(result["meta"]["prompts"], "6 条")
+        self.assertEqual(result["meta"]["prompts"], "6")
 
 
 if __name__ == "__main__":

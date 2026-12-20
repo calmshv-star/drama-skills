@@ -4,7 +4,7 @@
  *
  * The server parses every document (GET /api/series, /api/episode,
  * /api/search); this file only lays the structures out. Markdown is the one
- * source of truth: structured views are read-only, 编辑原文 opens the raw
+ * source of truth: structured views are read-only, «Править» opens the raw
  * Markdown, and a save goes through PUT /api/file with the version it was
  * opened at. Nothing here generates, renders or submits production; actions
  * become a sentence copied for the assistant.
@@ -26,15 +26,15 @@ const local = {
 /* ================================================================ vocabulary */
 
 const ROOT_ROLES = {
-  inputs: "sources", "输入": "sources",
-  development: "project", "项目开发": "project",
-  bible: "bible", "设定集": "bible",
-  episodes: "episodes", "剧集": "episodes",
+  inputs: "sources", "输入": "sources", "входные материалы": "sources",
+  development: "project", "项目开发": "project", "разработка": "project",
+  bible: "bible", "设定集": "bible", "библия": "bible",
+  episodes: "episodes", "剧集": "episodes", "серии": "episodes",
 };
 
 const HIDDEN_ROOTS = new Set([
-  ".short-drama", "creator-decisions", "创作者决策", "reviews", "审查",
-  "delivery", "交付", "transactions", "事务",
+  ".short-drama", "creator-decisions", "创作者决策", "reviews", "审查", "проверка", "решения",
+  "delivery", "交付", "transactions", "事务", "экспорт", "операции",
 ]);
 
 const HIDDEN_FILES = new Set([
@@ -46,17 +46,17 @@ const HIDDEN_FILES = new Set([
 const SECTION_ORDER = ["story", "project", "sources", "analysis", "cast", "visual", "storyboard", "prompts", "production", "review", "other"];
 
 const CONTENT_META = {
-  sources: { label: "原始资料" },
-  analysis: { label: "原著分析" },
-  project: { label: "项目设定" },
-  cast: { label: "人物场景" },
-  story: { label: "故事与剧本" },
-  prompts: { label: "生成文案" },
-  visual: { label: "画面设计" },
-  storyboard: { label: "分镜画面" },
-  production: { label: "制作成果" },
-  review: { label: "审查意见" },
-  other: { label: "其他内容" },
+  sources: { label: "Исходники" },
+  analysis: { label: "Разбор оригинала" },
+  project: { label: "Настройки проекта" },
+  cast: { label: "Персонажи и локации" },
+  story: { label: "История и сценарий" },
+  prompts: { label: "Промпты" },
+  visual: { label: "Визуальные решения" },
+  storyboard: { label: "Раскадровка" },
+  production: { label: "Материалы" },
+  review: { label: "Результаты проверки" },
+  other: { label: "Прочее" },
 };
 
 // Which stage owns a file travels with /api/status. Path rules stay in charge;
@@ -80,22 +80,22 @@ const EPISODE_ID = /^EP(?:[0-9]{3}|[1-9][0-9]{3,})$/;
 
 // The eight things an episode can have, in the order the work runs.
 const STAGES = [
-  { key: "script", label: "剧本", doc: "剧本.md", name: "剧本" },
-  { key: "settings", label: "设定", doc: "视觉设定.md", name: "视觉设定" },
-  { key: "board", label: "分镜", doc: "分镜.md", name: "分镜" },
-  { key: "imgp", label: "图片词", doc: "图片提示词.md", name: "图片提示词" },
-  { key: "vidp", label: "视频词", doc: "视频提示词.md", name: "视频提示词" },
-  { key: "cut", label: "剪辑", doc: "剪辑单.md", name: "剪辑单" },
-  { key: "film", label: "成片", doc: "", name: "成片" },
-  { key: "review", label: "审查", doc: "", name: "审查意见" },
+  { key: "script", label: "Сценарий", doc: "剧本.md", name: "Сценарий" },
+  { key: "settings", label: "Визуал", doc: "视觉设定.md", name: "Визуальные настройки" },
+  { key: "board", label: "Раскадровка", doc: "分镜.md", name: "Раскадровка" },
+  { key: "imgp", label: "Промпт фото", doc: "图片提示词.md", name: "Промпты изображений" },
+  { key: "vidp", label: "Промпт видео", doc: "视频提示词.md", name: "Промпты видео" },
+  { key: "cut", label: "Монтаж", doc: "剪辑单.md", name: "Монтажный лист" },
+  { key: "film", label: "Видео", doc: "", name: "Видео" },
+  { key: "review", label: "Проверка", doc: "", name: "Результаты проверки" },
 ];
 const DOCUMENT_STAGES = STAGES.slice(0, 5);
 
 // The episode workspace's views, in the stage bar's order.
 const VIEWS = [
-  { key: "", label: "概况" }, { key: "script", label: "剧本" }, { key: "settings", label: "设定" },
-  { key: "board", label: "分镜" }, { key: "prompts", label: "提示词" }, { key: "film", label: "成片" },
-  { key: "review", label: "审查" },
+  { key: "", label: "Обзор" }, { key: "script", label: "Сценарий" }, { key: "settings", label: "Визуал" },
+  { key: "board", label: "Раскадровка" }, { key: "prompts", label: "Промпты" }, { key: "film", label: "Видео" },
+  { key: "review", label: "Проверка" },
 ];
 const VIEW_DOCS = { script: "剧本.md", settings: "视觉设定.md", board: "分镜.md", film: "剪辑单.md", review: "review" };
 
@@ -103,15 +103,15 @@ const VIEW_DOCS = { script: "剧本.md", settings: "视觉设定.md", board: "�
 // is 近景、特写、大特写、细节 (the server marks each shot's `close`).
 const SCALE_RUNG = { "远景": 1, "全景": 1, "中景": 2, "中近景": 3, "近景": 4, "特写": 5, "细节": 5, "大特写": 6 };
 
-const SEVERITY_LABEL = { must: "必须改", should: "建议改", could: "可以更好" };
+const SEVERITY_LABEL = { must: "Обязательно", should: "Рекомендуем", could: "Идея" };
 
 const RHYTHM_FORM_LABELS = {
-  motion_comic: "二维动态漫",
-  anime_2d: "国漫二次元",
-  live_action: "实拍",
-  stylized_3d: "风格化三维",
-  ink_wash: "水墨笔触",
-  chibi: "Q版表达",
+  motion_comic: "Анимированный комикс",
+  anime_2d: "Китайская 2D-анимация",
+  live_action: "Игровое кино",
+  stylized_3d: "Стилизованная 3D-анимация",
+  ink_wash: "Тушь и размывка",
+  chibi: "Чиби",
 };
 
 function formatRhythmForm(form) {
@@ -128,10 +128,10 @@ function isEpisodeEmpty(row) {
 }
 
 function episodeDisplayTitle(row) {
-  if (!row) return "未开始";
+  if (!row) return "Не начата";
   if (row.title) return row.title;
-  if (row.legacy) return "旧版格式";
-  return isEpisodeEmpty(row) ? "未开始" : "未命名";
+  if (row.legacy) return "Старый формат";
+  return isEpisodeEmpty(row) ? "Не начата" : "Без названия";
 }
 
 function abbreviateSearchWhere(hit) {
@@ -139,15 +139,15 @@ function abbreviateSearchWhere(hit) {
   if (!raw) return "";
   let m;
   if ((m = /^MOTION-(?:EP\d+-)?(\d+)$/i.exec(raw))) return `M${m[1]}`;
-  if ((m = /^SHOT-(?:EP\d+-)?(\d+)$/i.exec(raw))) return `镜 ${m[1]}`;
-  if ((m = /^IMG-(?:EP\d+-)?(\d+)$/i.exec(raw))) return `图 ${m[1]}`;
-  if ((m = /^MUSIC-(?:EP\d+-)?(\d+)$/i.exec(raw))) return `配乐 ${m[1]}`;
-  if ((m = /^GROUP-(?:EP\d+-)?(\d+)$/i.exec(raw))) return `组 ${m[1]}`;
-  if (hit?.g === "镜头" && (m = /^(\d+)\b/.exec(raw))) return `镜 ${m[1]}`;
-  return raw;
+  if ((m = /^SHOT-(?:EP\d+-)?(\d+)$/i.exec(raw))) return `Кадр ${m[1]}`;
+  if ((m = /^IMG-(?:EP\d+-)?(\d+)$/i.exec(raw))) return `Рис. ${m[1]}`;
+  if ((m = /^MUSIC-(?:EP\d+-)?(\d+)$/i.exec(raw))) return `Музыка ${m[1]}`;
+  if ((m = /^GROUP-(?:EP\d+-)?(\d+)$/i.exec(raw))) return `Группа ${m[1]}`;
+  if (hit?.g === "镜头" && (m = /^(\d+)\b/.exec(raw))) return `Кадр ${m[1]}`;
+  return ["设定", "审查"].includes(hit?.g) ? term(raw) : raw;
 }
 
-const COPYABLE_PROMPT_HEADINGS = new Set(["可复制提示词", "首帧提示词", "尾帧提示词"]);
+const COPYABLE_PROMPT_HEADINGS = new Set(["可复制提示词", "首帧提示词", "尾帧提示词", "Промпт для копирования", "Промпт первого кадра", "Промпт последнего кадра"]);
 const IMAGE_SUFFIXES = new Set(["png", "jpg", "jpeg", "webp", "gif"]);
 const VIDEO_SUFFIXES = new Set(["mp4", "webm", "mov"]);
 const AUDIO_SUFFIXES = new Set(["wav", "mp3", "m4a", "aac", "flac", "opus"]);
@@ -161,7 +161,7 @@ const INTERNAL_INLINE_VALUE_PATTERNS = [
   /\b[a-f0-9]{20,128}\b/gi,
   /\bshort-drama-[a-z0-9-]+\b/gi,
   /\b(?:[a-z][a-z0-9+.-]*:\/\/|file:)[^\s，。；、）》\]]*/gi,
-  /(?:\.short-drama|剧集|设定集|项目开发|输入|创作者决策|审查|交付|事务|episodes|bible|development|inputs|creator-decisions|reviews|delivery|transactions)[\\/][^\s，。；、）》\]]*/gi,
+  /(?:\.short-drama|серии|проверка|разработка|входные материалы|библия|решения|экспорт|операции|剧集|设定集|项目开发|输入|创作者决策|审查|交付|事务|episodes|bible|development|inputs|creator-decisions|reviews|delivery|transactions)[\\/][^\s，。；、）》\]]*/gi,
   /(?:^|[\s(（])(?:[/\\~]|\.\.?[/\\]|[a-z]:[/\\])[^\s，。；、）》\]]*/gi,
 ];
 const INTERNAL_WHOLE_VALUE_PATTERNS = [
@@ -181,45 +181,138 @@ const INTERNAL_EXACT_KEYS = new Set([
 ]);
 
 const FILE_LABELS = {
-  "readme.md": "项目说明", "creative-brief.md": "创作简报", "story-engine.md": "核心设定",
-  "director-brief.md": "导演阐述", "adaptation-map.jsonl": "改编要点", "series-arc.json": "全剧走向",
-  "episode-map.jsonl": "分集安排", "characters.jsonl": "人物设定", "looks.jsonl": "造型设定",
-  "locations.jsonl": "场景设定", "location-views.jsonl": "场景视角", "props.jsonl": "关键道具",
-  "prop-states.jsonl": "道具变化", "episode-card.json": "本集提要", "beats.jsonl": "剧情节拍",
-  "screenplay.md": "剧本", "剧本.md": "剧本", "视觉设定.md": "视觉设定", "分镜.md": "分镜",
-  "图片提示词.md": "图片提示词", "视频提示词.md": "视频提示词", "剪辑单.md": "剪辑单",
-  "screenplay-index.jsonl": "场次索引", "voice-record-sheet.jsonl": "配音稿",
-  "occurrences.jsonl": "出场安排", "decisions.jsonl": "画面选择", "continuity.jsonl": "连续性",
-  "image-prompt-specs.jsonl": "图片生成方案", "image-prompts.md": "图片生成文案",
-  "shots.jsonl": "镜头表", "keyframes.jsonl": "关键帧", "keyframe-prompts.md": "关键帧生成文案",
-  "motion-specs.jsonl": "镜头运动", "video-prompts.md": "视频生成文案",
+  "readme.md": "О проекте", "creative-brief.md": "Творческий бриф", "story-engine.md": "Основа истории",
+  "director-brief.md": "Режиссёрская экспликация", "adaptation-map.jsonl": "План адаптации", "series-arc.json": "Сюжетная арка",
+  "episode-map.jsonl": "План серий", "characters.jsonl": "Персонажи", "looks.jsonl": "Образы",
+  "locations.jsonl": "Локации", "location-views.jsonl": "Ракурсы", "props.jsonl": "Ключевой реквизит",
+  "prop-states.jsonl": "Состояние реквизита", "episode-card.json": "Синопсис серии", "beats.jsonl": "События",
+  "screenplay.md": "Сценарий", "剧本.md": "Сценарий", "视觉设定.md": "Визуальные настройки", "分镜.md": "Раскадровка",
+  "图片提示词.md": "Промпты изображений", "视频提示词.md": "Промпты видео", "剪辑单.md": "Монтажный лист",
+  "screenplay-index.jsonl": "Список сцен", "voice-record-sheet.jsonl": "Текст для озвучки",
+  "occurrences.jsonl": "Появления в кадре", "decisions.jsonl": "Визуальные решения", "continuity.jsonl": "Непрерывность",
+  "image-prompt-specs.jsonl": "План генерации изображений", "image-prompts.md": "Промпты изображений",
+  "shots.jsonl": "Список кадров", "keyframes.jsonl": "Ключевые кадры", "keyframe-prompts.md": "Промпты ключевых кадров",
+  "motion-specs.jsonl": "Движение камеры", "video-prompts.md": "Промпты видео",
 };
 
 // The server speaks a fixed English protocol; each known message becomes a
 // sentence that also says what to do next.
 const FAILURE_COPY = {
-  "file changed since it was opened": "这份内容在别处已经更新，请重新打开后再修改。",
-  "text file cannot be opened safely": "这份内容暂时无法打开，请刷新后重试。",
-  "text file cannot be replaced safely": "这份内容暂时无法保存，请刷新后重试。",
-  "file is locked or not writable": "这份文件被其他程序占用或不可写；关掉正在用它的程序，或检查文件权限。",
-  "file is protected and read-only": "这份文件受保护，只能阅读。",
-  "media file cannot be opened safely": "这段画面暂时无法打开，请刷新后重试。",
-  "file type is not editable text": "这种内容不能在创作台里直接修改。",
-  "content exceeds file limit": "内容太长，无法保存。",
-  "file exceeds preview limit": "内容太长，无法在这里展示。",
-  "media exceeds preview limit": "这段画面太大，无法在这里预览。",
-  "path is not a file": "找不到这份内容，可能已被移动。",
-  "media path is not a file": "找不到这段画面，可能已被移动。",
-  "project not found": "找不到这个项目。",
-  "episode not found": "找不到这一集，可能已被移动或改名。",
-  "unknown episode": "集号写法不对，应当像 EP001 这样。",
-  "search query is too long": "搜索词太长，请缩短一些。",
-  "project path changed during the save": "项目位置在保存过程中发生变化，请重新打开。",
-  "unsupported preview media": "这种画面格式无法在这里预览。",
-  "request body is too large": "内容太长，无法提交。",
-  "internal dashboard error": "创作台遇到问题，请刷新后重试。",
-  "invalid dashboard response": "创作台收到无效数据，请刷新后重试。",
+  "file changed since it was opened": "Файл изменился. Откройте его заново перед правкой.",
+  "text file cannot be opened safely": "Не удалось открыть файл. Обновите страницу.",
+  "text file cannot be replaced safely": "Не удалось сохранить файл. Обновите страницу.",
+  "file is locked or not writable": "Файл занят или закрыт для записи. Закройте другие программы или проверьте права доступа.",
+  "file is protected and read-only": "Файл защищён и доступен только для чтения.",
+  "media file cannot be opened safely": "Не удалось открыть медиафайл. Обновите страницу.",
+  "file type is not editable text": "Редактор не поддерживает этот тип файла.",
+  "content exceeds file limit": "Слишком много текста для сохранения.",
+  "file exceeds preview limit": "Текст слишком длинный для просмотра.",
+  "media exceeds preview limit": "Медиафайл слишком большой для просмотра.",
+  "path is not a file": "Файл не найден. Возможно, его переместили.",
+  "media path is not a file": "Медиафайл не найден. Возможно, его переместили.",
+  "project not found": "Проект не найден.",
+  "episode not found": "Серия не найдена. Возможно, её переместили или переименовали.",
+  "unknown episode": "Укажите номер серии в формате EP001.",
+  "search query is too long": "Сократите поисковый запрос.",
+  "project path changed during the save": "Во время сохранения путь к проекту изменился. Откройте проект заново.",
+  "unsupported preview media": "Предпросмотр этого формата недоступен.",
+  "request body is too large": "Слишком много данных для отправки.",
+  "internal dashboard error": "Не удалось загрузить студию. Обновите страницу.",
+  "invalid dashboard response": "Студия получила некорректные данные. Обновите страницу.",
 };
+
+// Переводим служебные значения только при выводе. Названия персонажей,
+// реплики, промпты, ссылки и ключи в данных остаются авторскими.
+const TERMS = new Map(Object.entries({
+  "内": "ИНТ.", "外": "НАТ.", "内外": "ИНТ./НАТ.",
+  "远景": "Дальний", "全景": "Общий", "中景": "Средний", "中近景": "По грудь",
+  "近景": "Крупный", "特写": "Очень крупный", "细节": "Деталь", "大特写": "Сверхкрупный",
+  "固定": "Без движения", "固定机位": "Без движения", "推近": "Наезд", "拉远": "Отъезд",
+  "左移": "Влево", "右移": "Вправо", "上移": "Вверх", "下移": "Вниз",
+  "起始帧": "Первый кадр", "结束帧": "Последний кадр", "首帧": "Первый кадр", "尾帧": "Последний кадр",
+  "文生视频（不用参考图）": "Видео по тексту без референса", "文生视频": "Видео по тексту",
+  "图生视频": "Видео по изображению", "首尾帧": "Первый и последний кадры",
+  "待补参考图": "Нужен референс", "已写参考图": "Референс указан", "未写参考图": "Референс не указан",
+  "连续性": "Непрерывность", "转场": "Переход", "画面文字": "Текст в кадре", "台词": "Реплики",
+  "镜头": "Кадры", "剧本": "Сценарий", "剧本动作": "Действия", "分镜": "Раскадровка",
+  "提示词": "Промпты", "配乐": "Музыка", "音效": "Звуки", "剪辑": "Монтаж", "审查": "Проверка",
+  "设定": "Визуальные настройки", "视觉设定": "Визуальные настройки",
+  "图片提示词": "Промпты изображений", "视频提示词": "Промпты видео", "剪辑单": "Монтажный лист",
+  "人物": "Персонажи", "造型": "Образы", "地点": "Локации", "道具": "Реквизит",
+  "本集造型": "Образ в серии", "本集状态": "Состояние в серии", "身份": "Роль",
+  "角色": "Персонаж", "外观特征": "Внешность", "年龄": "Возраст", "性别": "Пол",
+  "场景": "Сцена", "设备": "Техника", "制服": "Форма", "陈设": "Обстановка", "室内照明": "Освещение",
+  "固定陈设": "Обстановка", "屏幕方向": "Направление в кадре", "变化": "Изменения",
+  "机位侧": "Сторона камеры", "人物站位": "Позиции персонажей", "轴线": "Ось", "空间": "Пространство",
+  "朝向": "Направление", "视线": "Взгляд", "方位": "Положение", "固定物": "Ориентиры",
+  "必须改": "Обязательно", "建议改": "Рекомендуем", "可以更好": "Идея",
+  "全集": "Вся серия", "成片": "Готовое видео", "审查意见": "Результаты проверки",
+  "被删的强钩子": "Удалённые зацепки", "可以继续": "Можно продолжить",
+  "需要修改": "Нужны правки", "可以继续，有建议": "Можно продолжить с учётом рекомендаций",
+  "待补材料复核": "Нужны материалы для повторной проверки", "需要重做": "Нужно переделать",
+  "缓推": "Медленный наезд", "缓拉": "Медленный отъезд", "跟拍": "Слежение", "摇镜": "Панорама",
+}));
+
+const term = (key) => TERMS.get(key) ?? key;
+const plurals = new Intl.PluralRules("ru");
+function amount(value, one, few, many) {
+  const count = Number(value) || 0;
+  const word = { one, few, many }[plurals.select(count)] || few;
+  return `${count} ${word}`;
+}
+const shotsCount = (n) => amount(n, "кадр", "кадра", "кадров");
+const scenesCount = (n) => amount(n, "сцена", "сцены", "сцен");
+const seriesCount = (n) => amount(n, "серия", "серии", "серий");
+
+const STAGE_ACTIONS = {
+  script: "Написать сценарий", settings: "Описать визуальные настройки", board: "Сделать раскадровку",
+  imgp: "Подготовить промпты изображений", vidp: "Подготовить промпты видео",
+};
+
+// В API документы по-прежнему имеют стабильные ключи. Для переходов из
+// редактора и списка файлов распознаём оба варианта названия на диске.
+const DOCUMENT_KEYS = new Map();
+for (const stage of STAGES.filter((stage) => stage.doc)) {
+  DOCUMENT_KEYS.set(stage.doc, stage.doc);
+  DOCUMENT_KEYS.set(`${stage.name.toLowerCase()}.md`, stage.doc);
+}
+function documentKey(name) {
+  const key = String(name || "").toLowerCase();
+  return DOCUMENT_KEYS.get(key) || key;
+}
+function displayFilename(path) {
+  const name = pathSegments(path).at(-1) || "";
+  const doc = DOCUMENT_KEYS.get(name.toLowerCase());
+  if (doc) return `${FILE_LABELS[doc]}.md`;
+  return name.replace(/^(EP\d+)-审查\.md$/, "$1-Проверка.md");
+}
+
+function problemText(problem) {
+  // Оставляем сведения о документе, кадре и способе восстановления.
+  const text = String(problem || "");
+  const raw = /^(.+?) 没有按结构读出来：([\s\S]*)。下面按原文显示。$/.exec(text);
+  if (raw) {
+    const doc = displayFilename(term(raw[1]));
+    const detail = raw[2].replace(/场次标题格式不对（应为 [^）]+）：/, "Неверный заголовок сцены · ")
+      .replace(/没有找到 .*这样的场次标题/, "Не найдены заголовки сцен")
+      .replace(/没有找到 .*这样的设定条目/, "Не найдены визуальные настройки")
+      .replace(/没有找到 .*这样的镜头/, "Не найдены кадры")
+      .replace(/没有找到 .*这样的图片提示词条目/, "Не найдены промпты изображений")
+      .replace(/没有找到 .*这样的视频提示词条目/, "Не найдены промпты видео")
+      .replace(/没有读到可用的 .*$/, "Проверьте источник, вход, выход и длительность каждого фрагмента")
+      .replace("格式和约定不一致", "Неверный формат");
+    return `${doc} · ${detail}. Показан исходный текст.`;
+  }
+  return text.replace(/^视频提示词\.md：/, "Промпты видео · ")
+    .replace(" 未并入复制队列（", " не входит в очередь копирования (")
+    .replace("），按逐镜显示", "). Кадры показаны отдельно.")
+    .replace(" 的成员在视频提示词里不相邻或顺序不对，按逐镜显示", " · нарушен порядок или соседство промптов. Кадры показаны отдельно.")
+    .replace(" 的成员 ", " · ").replace(" 在分镜里没有对应镜头，按逐镜显示", " · нет совпадений в раскадровке. Кадры показаны отдельно.")
+    .replace(" 标题重复，按逐镜显示", " · повторяется заголовок. Кадры показаны отдельно.")
+    .replace(" 仍有待补参考图，按逐镜显示", " · нужны референсы. Кадры показаны отдельно.")
+    .replace("没有成员", "нет кадров");
+}
+
 
 /* ================================================================ pure helpers */
 
@@ -228,7 +321,7 @@ function friendlyFailure(message) {
 }
 
 function creatorTitle(title) {
-  return typeof title === "string" && title.trim() ? title.trim() : "未命名短剧";
+  return typeof title === "string" && title.trim() ? title.trim() : "Сериал без названия";
 }
 
 function pathSegments(path) {
@@ -244,8 +337,8 @@ function creatorSection(path, ownership = null) {
   const parts = pathSegments(path);
   const first = parts[0] || "";
   const lowerFirst = first.toLowerCase();
-  const filename = (parts.at(-1) || "").toLowerCase();
-  if (["reviews", "审查"].includes(lowerFirst) && filename.endsWith("-审查.md")) return "review";
+  const filename = documentKey(parts.at(-1));
+  if (["reviews", "审查", "проверка"].includes(lowerFirst) && /-(?:审查|проверка)\.md$/.test(filename)) return "review";
   if (!parts.length || HIDDEN_ROOTS.has(first) || HIDDEN_ROOTS.has(lowerFirst)) return null;
   if (HIDDEN_FILES.has(filename)) return null;
   if (parts.length === 1) {
@@ -258,7 +351,7 @@ function creatorSection(path, ownership = null) {
   if (root === "bible") return "cast";
   if (root !== "episodes") return ownerSection(path, ownership) || "other";
   const area = (parts[2] || "").toLowerCase();
-  if (["production", "制作成果"].includes(area)) return "production";
+  if (["production", "制作成果", "материалы"].includes(area)) return "production";
   if (filename === "视觉设定.md") return "cast";
   if (filename === "分镜.md") return "storyboard";
   if (["图片提示词.md", "视频提示词.md"].includes(filename)) return "prompts";
@@ -286,7 +379,7 @@ function creatorProjection(value) {
     const normalized = String(key)
       .replace(/([a-z0-9])([A-Z])/g, "$1_$2")
       .toLowerCase()
-      .replace(/[^a-z0-9一-鿿]+/g, "_")
+      .replace(/[^a-z0-9а-яё一-鿿]+/g, "_")
       .replace(/^_+|_+$/g, "");
     const keyParts = normalized.split("_").filter(Boolean);
     if (INTERNAL_EXACT_KEYS.has(normalized) || INTERNAL_KEY_PARTS.some((part) => keyParts.includes(part))) continue;
@@ -315,27 +408,27 @@ function hasTrackedArtifactState(axis) {
 
 function episodeSeriesStatus(rows) {
   const active = (Array.isArray(rows) ? rows : []).filter((row) => row && !row.legacy);
-  if (!active.length) return ["创作中", "neutral"];
+  if (!active.length) return ["В работе", "neutral"];
   const steps = active.map((row) => ({ row, next: nextFor(row) }));
-  if (steps.some((item) => item.next.kind === "fix")) return ["需要修改", "danger"];
-  if (steps.every((item) => item.next.kind === "done")) return ["可以导出", "success"];
+  if (steps.some((item) => item.next.kind === "fix")) return ["Нужны правки", "danger"];
+  if (steps.every((item) => item.next.kind === "done")) return ["Можно экспортировать", "success"];
   if (
     steps.some((item) => item.row.has?.review && reviewNeedsAttention(item.row))
     || steps.every((item) => item.next.kind === "review")
-  ) return ["待你确认", "warning"];
-  return ["创作中", "neutral"];
+  ) return ["Ждёт подтверждения", "warning"];
+  return ["В работе", "neutral"];
 }
 
 function creatorStatus(lifecycle, recovery = null, rows = null) {
   if (lifecycle && typeof lifecycle === "object") {
     const simple = lifecycle.artifact_state;
     if (hasTrackedArtifactState(simple)) {
-      if (valueIs(simple, "revise")) return ["需要修改", "danger"];
-      if (valueIs(simple, "update_needed")) return ["需要更新", "warning"];
-      if (valueIs(simple, "needs_confirmation")) return ["待你确认", "warning"];
-      if (axisOnly(simple, ["approved"])) return ["可以导出", "success"];
-      if (valueIs(simple, "accepted") || valueIs(simple, "approved")) return ["已采用", "success"];
-      return ["创作中", "neutral"];
+      if (valueIs(simple, "revise")) return ["Нужны правки", "danger"];
+      if (valueIs(simple, "update_needed")) return ["Нужно обновить", "warning"];
+      if (valueIs(simple, "needs_confirmation")) return ["Ждёт подтверждения", "warning"];
+      if (axisOnly(simple, ["approved"])) return ["Можно экспортировать", "success"];
+      if (valueIs(simple, "accepted") || valueIs(simple, "approved")) return ["Принято", "success"];
+      return ["В работе", "neutral"];
     }
     const hasLegacyAxes = [
       "build_state", "validation_state", "creator_acceptance", "independent_review", "delivery_gate",
@@ -346,24 +439,24 @@ function creatorStatus(lifecycle, recovery = null, rows = null) {
         valueIs(lifecycle.validation_state, "failed") || valueIs(lifecycle.validation_state, "fail") ||
         valueIs(lifecycle.creator_acceptance, "rejected") || valueIs(lifecycle.independent_review, "rejected") ||
         valueIs(lifecycle.independent_review, "reject") || valueIs(lifecycle.independent_review, "revise")
-      ) return ["需要修改", "danger"];
-      if (recovery?.needed) return ["需要更新", "warning"];
-      if (valueIs(lifecycle.build_state, "stale")) return ["需要更新", "warning"];
-      if (valueIs(lifecycle.creator_acceptance, "pending")) return ["待你确认", "warning"];
+      ) return ["Нужны правки", "danger"];
+      if (recovery?.needed) return ["Нужно обновить", "warning"];
+      if (valueIs(lifecycle.build_state, "stale")) return ["Нужно обновить", "warning"];
+      if (valueIs(lifecycle.creator_acceptance, "pending")) return ["Ждёт подтверждения", "warning"];
       const accepted = axisOnly(lifecycle.creator_acceptance, ["accepted"]);
       const reviewed = axisOnly(lifecycle.independent_review, ["approve", "approve_with_notes", "pass"]);
       const ready = axisOnly(lifecycle.delivery_gate, ["ready", "delivered"]);
       const built = lifecycle.build_state === undefined || axisOnly(lifecycle.build_state, ["materialized"]);
       const valid = lifecycle.validation_state === undefined || axisOnly(lifecycle.validation_state, ["pass", "pass_with_warnings"]);
-      if (accepted && reviewed && ready && built && valid) return ["可以导出", "success"];
+      if (accepted && reviewed && ready && built && valid) return ["Можно экспортировать", "success"];
       const unfinished =
         valueIs(lifecycle.build_state, "absent") || valueIs(lifecycle.build_state, "in_progress") ||
         valueIs(lifecycle.validation_state, "not_run") || valueIs(lifecycle.independent_review, "not_requested") ||
         valueIs(lifecycle.independent_review, "provisional") || valueIs(lifecycle.delivery_gate, "not_evaluated") ||
         valueIs(lifecycle.delivery_gate, "blocked");
-      if (accepted && unfinished) return ["已采用", "neutral"];
-      if (accepted) return ["已采用", "success"];
-      return ["创作中", "neutral"];
+      if (accepted && unfinished) return ["Принято", "neutral"];
+      if (accepted) return ["Принято", "success"];
+      return ["В работе", "neutral"];
     }
   }
   return episodeSeriesStatus(rows);
@@ -392,8 +485,8 @@ function savedContentIsCurrent(submitted, current) {
 // IDs such as SHOT-EP001-001 are how the documents cite one another, so an
 // unmapped name is shown as written: same case, same hyphens.
 function fileLabel(path) {
-  const name = pathSegments(path).at(-1) || "内容";
-  return FILE_LABELS[name.toLowerCase()] || name.replace(/\.(md|jsonl?|txt)$/i, "");
+  const name = pathSegments(path).at(-1) || "Документ";
+  return FILE_LABELS[documentKey(name)] || displayFilename(name).replace(/\.(md|jsonl?|txt)$/i, "");
 }
 
 function episodeName(path) {
@@ -401,7 +494,7 @@ function episodeName(path) {
   const root = ROOT_ROLES[parts[0]] || ROOT_ROLES[(parts[0] || "").toLowerCase()];
   if (root === "episodes") return parts[1] || "";
   if (creatorSection(path) !== "review") return "";
-  const subject = /^(.+)-审查\.md$/i.exec(parts.at(-1))?.[1] || "";
+  const subject = /^(.+)-(?:审查|Проверка)\.md$/i.exec(parts.at(-1))?.[1] || "";
   return EPISODE_ID.test(subject) ? subject : "";
 }
 
@@ -429,13 +522,13 @@ function parseRoute(hash) {
   return { page: "overview", ep: null, view: "", arg: null, q };
 }
 
-/** Where a structured view of a document lives, for 返回 from its editor. */
+/** Куда ведёт «Назад» из редактора документа. */
 function viewForPath(path) {
   const parts = pathSegments(path);
-  const name = parts.at(-1) || "";
+  const name = documentKey(parts.at(-1));
   const episode = episodeName(path);
   if (!episode) return "#/";
-  if (/-审查\.md$/.test(name)) return `#/${episode}/review`;
+  if (/-(?:审查|проверка)\.md$/.test(name)) return `#/${episode}/review`;
   const view = { "剧本.md": "script", "视觉设定.md": "settings", "分镜.md": "board", "图片提示词.md": "prompts/image", "视频提示词.md": "prompts/video", "剪辑单.md": "film" }[name];
   return view ? `#/${episode}/${view}` : `#/${episode}`;
 }
@@ -461,22 +554,22 @@ function reviewNeedsAttention(row, review = null) {
 /** The next thing an episode needs, as a sentence to hand to the assistant. */
 function nextFor(row) {
   const id = row.id;
-  if (row.legacy) return { kind: "legacy", rank: 6, text: "旧版格式，按原文阅读", detail: "这一集没有五份创作文档，创作台只列出原文件", ask: "", href: `#/${id}` };
+  if (row.legacy) return { kind: "legacy", rank: 6, text: "Открыть исходники", detail: "Серия в старом формате. Доступны только исходные файлы.", ask: "", href: `#/${id}` };
   const must = row.must || [];
   if (must.length) {
-    const ids = must.map((item) => item.id).join("、");
+    const ids = must.map((item) => item.id).join(", ");
     return {
-      kind: "fix", rank: 0, text: `处理 ${must.length} 条必须改的审查意见`, detail: must[0].title,
-      ask: `请按 ${id} 的审查意见，先改必须改的 ${must.length} 条（${ids}）。`, href: `#/${id}/review`,
+      kind: "fix", rank: 0, text: `Обязательные правки · ${must.length}`, detail: must[0].title,
+      ask: `В серии ${id} сначала внеси обязательные правки по результатам проверки (${ids}).`, href: `#/${id}/review`,
     };
   }
   if (row.has.review && row.reviewTone === "bad") {
     const redo = row.reviewKind === "redo";
     return {
       kind: "fix", rank: 0,
-      text: redo ? "按审查结论重做这一集" : "按审查意见修改这一集",
-      detail: row.reviewLabel || (redo ? "需要重做" : "需要修改"),
-      ask: redo ? `请按 ${id} 的审查结论重做这一集。` : `请按 ${id} 的审查意见修改这一集。`,
+      text: redo ? "Переделать серию" : "Внести правки",
+      detail: term(row.reviewLabel) || (redo ? "Нужно переделать" : "Нужны правки"),
+      ask: redo ? `Переделай серию ${id} по итогам проверки.` : `Исправь серию ${id} по замечаниям из проверки.`,
       href: `#/${id}/review`,
     };
   }
@@ -485,24 +578,24 @@ function nextFor(row) {
   const missing = DOCUMENT_STAGES.find((stage) => !row.has[stage.key] && !(stage.key === "imgp" && skipImgp));
   if (missing) {
     return {
-      kind: started ? "write" : "start", rank: started ? 1 : 5, text: `写${missing.name}`,
-      ask: `请为 ${id} 写${missing.doc}。`, href: `#/${id}`,
+      kind: started ? "write" : "start", rank: started ? 1 : 5, text: STAGE_ACTIONS[missing.key],
+      ask: `Подготовь для серии ${id} файл «${missing.name}.md».`, href: `#/${id}`,
     };
   }
-  if (!row.has.cut) return { kind: "cut", rank: 2, text: "出片后写剪辑单", ask: `请为 ${id} 写剪辑单.md。`, href: `#/${id}/film` };
-  if (!row.has.film) return { kind: "render", rank: 3, text: "按剪辑单渲染成片", ask: `请按 ${id} 的剪辑单.md 渲染成片。`, href: `#/${id}/film` };
-  if (!row.has.review) return { kind: "review", rank: 4, text: "审查这一集", ask: `请审查 ${id}。`, href: `#/${id}` };
+  if (!row.has.cut) return { kind: "cut", rank: 2, text: "Составить монтажный лист после генерации", ask: `Составь монтажный лист для серии ${id}.`, href: `#/${id}/film` };
+  if (!row.has.film) return { kind: "render", rank: 3, text: "Собрать видео по монтажному листу", ask: `Собери видео серии ${id} по монтажному листу.`, href: `#/${id}/film` };
+  if (!row.has.review) return { kind: "review", rank: 4, text: "Проверить серию", ask: `Проверь серию ${id}.`, href: `#/${id}` };
   if (!reviewPassed(row)) {
     const provisional = row.reviewKind === "recheck";
     return {
       kind: "review", rank: 4,
-      text: provisional ? "补齐材料后复核审查" : "确认审查结论",
-      detail: row.reviewLabel || "审查结论待确认",
-      ask: provisional ? `请补齐 ${id} 待核对的材料后重新审查。` : `请核对 ${id} 的审查结论。`,
+      text: provisional ? "Собрать материалы и проверить снова" : "Подтвердить результаты проверки",
+      detail: term(row.reviewLabel) || "Требуется подтверждение",
+      ask: provisional ? `Добавь недостающие материалы для серии ${id} и проведи повторную проверку.` : `Сверь результаты проверки серии ${id}.`,
       href: `#/${id}/review`,
     };
   }
-  return { kind: "done", rank: 8, text: "可以导出", ask: `请导出 ${id} 的完整制作资料。`, href: `#/${id}` };
+  return { kind: "done", rank: 8, text: "Можно экспортировать", ask: `Экспортируй все производственные материалы серии ${id}.`, href: `#/${id}` };
 }
 
 /** Up to three next steps across the series: must-fix, then the first missing document, then editing. */
@@ -518,16 +611,16 @@ function seriesTodos(rows, limit = 3) {
 function rhythmChecks(metrics, profile, target) {
   const checks = [];
   if (target != null && metrics?.shots) {
-    checks.push({ key: "seconds", label: "全集时长", value: metrics.seconds, unit: " 秒", rule: "目标", goal: target, ok: null });
+    checks.push({ key: "seconds", label: "Длительность серии", value: metrics.seconds, unit: " с", rule: "Цель", goal: target, ok: null });
   }
   if (profile?.target_avg_shot_seconds != null && metrics?.avg != null) {
-    checks.push({ key: "avg", label: "平均镜长", value: metrics.avg, unit: " 秒", rule: "目标", goal: profile.target_avg_shot_seconds, ok: null });
+    checks.push({ key: "avg", label: "Средний кадр", value: metrics.avg, unit: " с", rule: "Цель", goal: profile.target_avg_shot_seconds, ok: null });
   }
   if (profile?.close_shot_share_min != null && metrics?.close != null) {
-    checks.push({ key: "close", label: "近景类占比", value: metrics.close, share: true, rule: "不少于", goal: profile.close_shot_share_min, ok: metrics.close >= profile.close_shot_share_min });
+    checks.push({ key: "close", label: "Крупные планы", value: metrics.close, share: true, rule: "Минимум", goal: profile.close_shot_share_min, ok: metrics.close >= profile.close_shot_share_min });
   }
   if (profile?.vo_share_max != null && metrics?.vo != null) {
-    checks.push({ key: "vo", label: "旁白占台词", value: metrics.vo, share: true, rule: "不超过", goal: profile.vo_share_max, ok: metrics.vo <= profile.vo_share_max });
+    checks.push({ key: "vo", label: "Закадровая речь", value: metrics.vo, share: true, rule: "Максимум", goal: profile.vo_share_max, ok: metrics.vo <= profile.vo_share_max });
   }
   return checks;
 }
@@ -535,16 +628,16 @@ function rhythmChecks(metrics, profile, target) {
 function rhythmProfileRows(profile) {
   if (!profile) return [];
   const rows = [];
-  if (profile.form != null && profile.form !== "") rows.push(["制作形态", formatRhythmForm(profile.form)]);
-  if (profile.first_hook_seconds != null) rows.push(["第一个钩子最迟", `${num(profile.first_hook_seconds)} 秒`]);
-  if (profile.target_avg_shot_seconds != null) rows.push(["目标平均镜长", `${num(profile.target_avg_shot_seconds)} 秒`]);
-  if (profile.close_shot_share_min != null) rows.push(["近景类镜头不少于", pct(profile.close_shot_share_min)]);
-  if (profile.vo_share_max != null) rows.push(["旁白占台词不超过", pct(profile.vo_share_max)]);
-  if (profile.beat_interval_seconds_max != null) rows.push(["情绪触点最长间隔", `${num(profile.beat_interval_seconds_max)} 秒`]);
-  if (profile.opposed_reversals_per_episode_min != null) rows.push(["每集至少反转", `${profile.opposed_reversals_per_episode_min} 次`]);
-  if (profile.end_on_peak != null) rows.push(["集尾停在峰值", profile.end_on_peak ? "是" : "否"]);
-  if (profile.reprise_previous_last_beat != null) rows.push(["承接上集尾钩", profile.reprise_previous_last_beat ? "是" : "否"]);
-  if (profile.first_major_payoff_by_episode != null) rows.push(["第一个大爽点不晚于", `第 ${profile.first_major_payoff_by_episode} 集`]);
+  if (profile.form != null && profile.form !== "") rows.push(["Формат", formatRhythmForm(profile.form)]);
+  if (profile.first_hook_seconds != null) rows.push(["Первая зацепка до", `${num(profile.first_hook_seconds)} с`]);
+  if (profile.target_avg_shot_seconds != null) rows.push(["Средняя длина кадра", `${num(profile.target_avg_shot_seconds)} с`]);
+  if (profile.close_shot_share_min != null) rows.push(["Минимум крупных планов", pct(profile.close_shot_share_min)]);
+  if (profile.vo_share_max != null) rows.push(["Максимум закадровой речи", pct(profile.vo_share_max)]);
+  if (profile.beat_interval_seconds_max != null) rows.push(["Макс. интервал между акцентами", `${num(profile.beat_interval_seconds_max)} с`]);
+  if (profile.opposed_reversals_per_episode_min != null) rows.push(["Мин. поворотов за серию", `${profile.opposed_reversals_per_episode_min}`]);
+  if (profile.end_on_peak != null) rows.push(["Финал на пике", profile.end_on_peak ? "Да" : "Нет"]);
+  if (profile.reprise_previous_last_beat != null) rows.push(["Подхват финала прошлой серии", profile.reprise_previous_last_beat ? "Да" : "Нет"]);
+  if (profile.first_major_payoff_by_episode != null) rows.push(["Первая развязка не позднее", `серии ${profile.first_major_payoff_by_episode}`]);
   return rows;
 }
 
@@ -593,7 +686,7 @@ function appendInlineText(node, text) {
 // removed, lines joined by newlines -- not the rendering.
 function copyablePrompt(block) {
   const wrapper = element("div", "copy-block");
-  const control = button("复制", "copy-button", () => copyPrompt(control, block));
+  const control = button("Копировать", "copy-button", () => copyPrompt(control, block));
   control.type = "button";
   control.dataset.copyText = "";
   wrapper.append(block, control);
@@ -621,16 +714,16 @@ async function copyPrompt(control, block) {
   const copied = await writeClipboard(control.dataset.copyText);
   control.focus({ preventScroll: true });
   if (copied) {
-    control.textContent = "已复制";
+    control.textContent = "Скопировано";
     control.dataset.state = "copied";
-    setTimeout(() => { control.textContent = "复制"; delete control.dataset.state; }, 1600);
+    setTimeout(() => { control.textContent = "Копировать"; delete control.dataset.state; }, 1600);
     return;
   }
   const range = document.createRange();
   range.selectNodeContents(block);
   getSelection().removeAllRanges();
   getSelection().addRange(range);
-  toast("无法直接写入剪贴板，已选中这段提示词，请按 ⌘/Ctrl + C 复制。");
+  toast("Промпт выделен. Скопируйте его с помощью ⌘/Ctrl + C.");
 }
 
 function renderMarkdown(content) {
@@ -771,19 +864,19 @@ function readJsonLines(content) {
 
 function friendlyKey(key) {
   const labels = {
-    id: "编号", name: "名称", title: "标题", description: "说明", summary: "概要",
-    character: "人物", character_id: "人物编号", location: "场景", location_id: "场景编号",
-    dialogue: "台词", action: "动作", prompt: "生成文案", role: "作用", type: "类型",
-    episode_id: "剧集", scene_id: "场次", shot_id: "镜头", beat_id: "剧情节拍",
-    objective: "目标", conflict: "冲突", turn: "转折", emotion: "情绪", relationship: "关系",
-    costume: "服装", prop: "道具", props: "道具", lighting: "光线", camera: "摄影",
-    composition: "构图", duration: "时长", start_boundary: "开始画面", end_boundary: "结束画面",
-    boundary_role: "画面位置", continuity_state: "连续性", notes: "备注", value: "内容",
+    id: "Номер", name: "Имя", title: "Заголовок", description: "Описание", summary: "Кратко",
+    character: "Персонаж", character_id: "Номер персонажа", location: "Локация", location_id: "Номер локации",
+    dialogue: "Реплика", action: "Действие", prompt: "Промпт", role: "Роль", type: "Тип",
+    episode_id: "Серия", scene_id: "Сцена", shot_id: "Кадр", beat_id: "Событие",
+    objective: "Цель", conflict: "Конфликт", turn: "Поворот", emotion: "Эмоция", relationship: "Отношения",
+    costume: "Костюм", prop: "Реквизит", props: "Реквизит", lighting: "Свет", camera: "Камера",
+    composition: "Композиция", duration: "Длительность", start_boundary: "Начало кадра", end_boundary: "Конец кадра",
+    boundary_role: "Позиция в кадре", continuity_state: "Непрерывность", notes: "Заметки", value: "Содержание",
   };
   const normalized = String(key).toLowerCase().replace(/-/g, "_");
   if (labels[normalized]) return labels[normalized];
   if (/[一-鿿]/.test(String(key))) return String(key).replace(/[_-]/g, " ");
-  return String(key).replace(/([a-z0-9])([A-Z])/g, "$1 $2").replace(/[_-]+/g, " ").trim() || "补充信息";
+  return String(key).replace(/([a-z0-9])([A-Z])/g, "$1 $2").replace(/[_-]+/g, " ").trim() || "Дополнительно";
 }
 
 function appendStructuredValue(node, value) {
@@ -813,10 +906,10 @@ function structuredCard(value, index) {
   const card = element("article", "structured-card");
   const projected = creatorProjection(value);
   if (projected === undefined || projected === null || typeof projected !== "object") {
-    card.append(element("p", "", projected === undefined ? "暂无可展示内容" : String(projected)));
+    card.append(element("p", "", projected === undefined ? "Пока здесь пусто" : String(projected)));
     return card;
   }
-  if (index !== null) card.append(element("span", "record-number", `第 ${index + 1} 项`));
+  if (index !== null) card.append(element("span", "record-number", `Запись ${index + 1}`));
   const list = element("dl");
   for (const [key, raw] of Object.entries(projected)) {
     const isComplex = Array.isArray(raw) || (raw && typeof raw === "object") || String(raw ?? "").length > 48;
@@ -828,7 +921,7 @@ function structuredCard(value, index) {
   }
   if (!list.childNodes.length) {
     const item = element("div", "sc-item wide");
-    item.append(element("dt", "", "内容"), element("dd", "", "暂无可展示内容"));
+    item.append(element("dt", "", "Содержание"), element("dd", "", "Пока здесь пусто"));
     list.append(item);
   }
   card.append(list);
@@ -844,11 +937,11 @@ function renderDocument(path, content) {
       readJsonLines(content)
         .filter((row) => !(row.record && typeof row.record === "object" && row.record.record_type === "sources"))
         .forEach((row, index) => host.append(row.error
-          ? element("p", "preview-warning", `第 ${row.line} 项内容还不完整，暂时无法展示。`)
+          ? element("p", "preview-warning", `Запись ${row.line} не завершена. Просмотр недоступен.`)
           : structuredCard(row.record, index)));
     } else host.append(element("pre", "", content));
   } catch (_error) {
-    host.replaceChildren(element("p", "preview-warning", "这份内容还不完整，暂时无法展示。"));
+    host.replaceChildren(element("p", "preview-warning", "Запись не завершена. Просмотр недоступен."));
   }
   return host;
 }
@@ -944,7 +1037,7 @@ async function establishSession() {
   const response = await fetch("/api/session", { method: "POST", headers: { "X-Short-Drama-Token": token } });
   const data = await response.json();
   if (!response.ok) throw new Error(data.error || `HTTP ${response.status}`);
-  if (typeof data.apiBase !== "string" || !data.apiBase.startsWith("/_short_drama/")) throw new Error("本机会话响应无效");
+  if (typeof data.apiBase !== "string" || !data.apiBase.startsWith("/_short_drama/")) throw new Error("Некорректные данные локального сеанса");
   S.apiBase = data.apiBase;
   try { sessionStorage.setItem(storageKey, S.apiBase); } catch (_error) { /* private window */ }
   history.replaceState(null, "", `${location.pathname}${location.search}#/`);
@@ -1031,7 +1124,7 @@ async function seedRevision() {
   } catch (_error) { /* ignore transient revision errors */ }
 }
 
-function showSyncHint(label = "已同步") {
+function showSyncHint(label = "Обновлено") {
   const hint = $("#syncHint");
   if (!hint) return;
   hint.textContent = label;
@@ -1062,23 +1155,23 @@ function renderTop(route) {
   const index = row ? rows.indexOf(row) : -1;
   const title = creatorTitle(S.series?.title);
   const project = S.projects.length > 1
-    ? `<select id="projectSelect" aria-label="选择短剧项目">${S.projects.map((item) => `<option value="${esc(item.id)}" ${item.id === S.project ? "selected" : ""}>《${esc(creatorTitle(item.title))}》</option>`).join("")}</select>`
-    : `<span class="t">《${esc(title)}》</span>`;
+    ? `<select id="projectSelect" aria-label="Выбор сериала">${S.projects.map((item) => `<option value="${esc(item.id)}" ${item.id === S.project ? "selected" : ""}>«${esc(creatorTitle(item.title))}»</option>`).join("")}</select>`
+    : `<span class="t">«${esc(title)}»</span>`;
   const viewKey = route.page === "episode" ? route.view : "";
   $("#topbar").innerHTML = `
-    <a class="zs-brand" href="#/" aria-label="回到全剧">${ZENSTORY_MARK_SVG}</a>
-    <nav class="crumbs" aria-label="位置">
+    <a class="zs-brand" href="#/" aria-label="К сериалу">${ZENSTORY_MARK_SVG}</a>
+    <nav class="crumbs" aria-label="Навигация">
       ${S.projects.length > 1 ? `<span class="crumb proj">${project}</span>` : `<a class="crumb proj" href="#/">${project}</a>`}
       ${row ? `<span class="crumb-sep hide-s">/</span>
         <button class="crumb" id="epMenuBtn" type="button" aria-haspopup="true"><span class="t mono">${esc(row.id)}</span><span class="s">${esc(episodeDisplayTitle(row))}</span>${icon("down")}</button>
-        <button class="step-btn" type="button" data-go="#/${esc(rows[index - 1]?.id || "")}/${esc(viewKey)}" ${index > 0 ? "" : "disabled"} aria-label="上一集">${icon("left")}</button>
-        <button class="step-btn" type="button" data-go="#/${esc(rows[index + 1]?.id || "")}/${esc(viewKey)}" ${index >= 0 && index < rows.length - 1 ? "" : "disabled"} aria-label="下一集">${icon("right")}</button>` : ""}
+        <button class="step-btn" type="button" data-go="#/${esc(rows[index - 1]?.id || "")}/${esc(viewKey)}" ${index > 0 ? "" : "disabled"} aria-label="Предыдущая серия">${icon("left")}</button>
+        <button class="step-btn" type="button" data-go="#/${esc(rows[index + 1]?.id || "")}/${esc(viewKey)}" ${index >= 0 && index < rows.length - 1 ? "" : "disabled"} aria-label="Следующая серия">${icon("right")}</button>` : ""}
     </nav>
     <span class="spacer"></span>
     <div class="topbar-right">
-      <span class="sync-hint" id="syncHint" role="status" aria-live="polite">已同步</span>
-      <button class="search-trigger" type="button" data-act="search" aria-label="搜索">${icon("search")}<span>搜索…</span><kbd>⌘K</kbd></button>
-      <button class="icon-btn theme-btn" type="button" data-act="theme" aria-label="${isDark() ? "切换到浅色" : "切换到深色"}">${icon(isDark() ? "sun" : "moon")}</button>
+      <span class="sync-hint" id="syncHint" role="status" aria-live="polite">Обновлено</span>
+      <button class="search-trigger" type="button" data-act="search" aria-label="Поиск">${icon("search")}<span>Поиск…</span><kbd>⌘K</kbd></button>
+      <button class="icon-btn theme-btn" type="button" data-act="theme" aria-label="${isDark() ? "Светлая тема" : "Тёмная тема"}">${icon(isDark() ? "sun" : "moon")}</button>
     </div>`;
   const bar = $("#stagebar");
   bar.hidden = !(route.page === "episode" && row) || Boolean(row?.legacy);
@@ -1091,7 +1184,7 @@ function renderTop(route) {
     const state = stageState(row, key);
     return `<i class="dot ${state}" aria-hidden="true"></i>`;
   };
-  const isOffMeta = (val) => val === "未写" || val === "未剪" || val === "无";
+  const isOffMeta = (val) => val === "Нет" || val === "Без монтажа";
   bar.innerHTML = VIEWS.map((view) => `<a class="tab" data-stage="${view.key || "home"}" href="#/${esc(row.id)}${view.key ? `/${view.key}` : ""}" ${route.view === view.key ? 'aria-current="page"' : ""}>${dot(view.key)}<span class="lbl">${view.label}</span>${meta[view.key] ? `<span class="meta${isOffMeta(meta[view.key]) ? " off" : ""}">${esc(meta[view.key])}</span>` : ""}</a>`).join("");
   const current = $(".tab[aria-current]", bar);
   if (current) bar.scrollLeft = Math.max(0, current.offsetLeft - bar.clientWidth / 2 + current.clientWidth / 2);
@@ -1114,12 +1207,12 @@ function stageMeta(row, E) {
     : null;
   return {
     "": "",
-    script: row.has.script ? (E?.script ? `${E.script.scenes.length} 场` : "已写") : "未写",
-    settings: row.has.settings ? (E?.settings ? `${E.settings.items.length} 项` : "已写") : "未写",
-    board: row.has.board ? `${row.shots || "—"} 镜` : "未写",
-    prompts: (row.has.imgp || row.has.vidp || (prompts != null && prompts > 0)) ? (prompts != null ? `${prompts} 条` : "已写") : "未写",
-    film: row.has.film ? fmt(row.cutSeconds || row.seconds) : row.has.cut ? "未渲染" : "未剪",
-    review: row.has.review ? (findings ? `${findings} 条` : "已审") : "无",
+    script: row.has.script ? (E?.script ? scenesCount(E.script.scenes.length) : "Готово") : "Нет",
+    settings: row.has.settings ? (E?.settings ? String(E.settings.items.length) : "Готово") : "Нет",
+    board: row.has.board ? shotsCount(row.shots || 0) : "Нет",
+    prompts: (row.has.imgp || row.has.vidp || (prompts != null && prompts > 0)) ? (prompts != null ? String(prompts) : "Готово") : "Нет",
+    film: row.has.film ? fmt(row.cutSeconds || row.seconds) : row.has.cut ? "Без рендера" : "Без монтажа",
+    review: row.has.review ? (findings ? String(findings) : "Готово") : "Нет",
   };
 }
 
@@ -1143,38 +1236,38 @@ function pips(row) {
 
 /* ================================================================ shared bits */
 
-function copyButton(text, key, label = "复制") {
+function copyButton(text, key, label = "Копировать") {
   const done = key && S.copied.has(key);
-  return `<button class="btn sm ${done ? "done" : ""}" type="button" data-copy="${esc(text)}" ${key ? `data-key="${esc(key)}"` : ""}>${icon(done ? "check" : "copy")}${done ? "已复制" : label}</button>`;
+  return `<button class="btn sm ${done ? "done" : ""}" type="button" data-copy="${esc(text)}" ${key ? `data-key="${esc(key)}"` : ""}>${icon(done ? "check" : "copy")}${done ? "Скопировано" : label}</button>`;
 }
-function askButton(ask, primary = true, label = "复制给助手") {
+function askButton(ask, primary = true, label = "Для ассистента") {
   if (!ask) return "";
-  return `<button class="btn sm ${primary ? "primary" : ""}" type="button" data-copy="${esc(ask)}" data-copy-label="已复制，去对话里发送">${icon("copy")}${label}</button>`;
+  return `<button class="btn sm ${primary ? "primary" : ""}" type="button" data-copy="${esc(ask)}" data-copy-label="Скопировано. Вставьте запрос в чат.">${icon("copy")}${label}</button>`;
 }
 /** Distance from a target value, stated without judging it: the profile gives the target, not a tolerance. */
 function gapText(value, goal) {
   const d = Math.round((value - goal) * 10) / 10;
-  return d === 0 ? "与目标相同" : `${d > 0 ? "多" : "少"} ${num(Math.abs(d))} 秒`;
+  return d === 0 ? "По плану" : `${d > 0 ? "дольше на" : "короче на"} ${num(Math.abs(d))} с`;
 }
 const gap = (value, goal) => `<span class="status">${esc(gapText(value, goal))}</span>`;
-function statusMark(ok, words = ["符合", "偏离"]) {
+function statusMark(ok, words = ["В норме", "Проверить"]) {
   return `<span class="status ${ok ? "ok" : "warn"}">${icon(ok ? "check" : "alert")}${ok ? words[0] : words[1]}</span>`;
 }
 function problemNotices(E) {
-  return (E.problems || []).map((problem) => `<div class="notice" role="note">${icon("alert")}<span>${esc(problem)}</span></div>`).join("");
+  return (E.problems || []).map((problem) => `<div class="notice" role="note">${icon("alert")}<span>${esc(problemText(problem))}</span></div>`).join("");
 }
-function editButton(path, at = "", label = "编辑原文", cls = "btn") {
+function editButton(path, at = "", label = "Править", cls = "btn") {
   if (!path) return "";
   const back = (typeof location !== "undefined" && location.hash) || "#/";
   return `<a class="${cls}" href="#/edit?${esc(query({ path, ...(at ? { at } : {}), back }))}">${icon("edit")}${label}</a>`;
 }
 function missingView(row, what) {
-  const stage = { script: "剧本", settings: "视觉设定", board: "分镜", prompts: "提示词", film: "剪辑单", review: "审查意见" }[what];
-  const ask = what === "film" ? `请为 ${row.id} 写剪辑单.md。` : what === "review" ? `请审查 ${row.id}。` : what === "prompts" ? `请为 ${row.id} 写图片提示词.md 和视频提示词.md。` : `请为 ${row.id} 写${stage}.md。`;
-  return `<div class="wrap"><div class="empty"><h3>${esc(row.id)} 还没有${stage}</h3><button class="btn primary" type="button" data-copy="${esc(ask)}" data-copy-label="已复制，去对话里发送">${icon("copy")}复制给助手：${esc(ask)}</button></div></div>`;
+  const stage = { script: "Сценарий", settings: "Визуальные настройки", board: "Раскадровка", prompts: "Промпты", film: "Монтажный лист", review: "Результаты проверки" }[what];
+  const ask = what === "review" ? `Проверь серию ${row.id}.` : what === "prompts" ? `Подготовь промпты изображений и видео для серии ${row.id}.` : `Подготовь для серии ${row.id} файл «${stage}.md».`;
+  return `<div class="wrap"><div class="empty"><h3>${stage} · ${esc(row.id)}</h3><p>${esc(ask)}</p><button class="btn primary" type="button" data-copy="${esc(ask)}" data-copy-label="Скопировано. Вставьте запрос в чат.">${icon("copy")}Копировать запрос</button></div></div>`;
 }
 function rawFallback(E, path, heading) {
-  return `<div class="wrap"><div class="head"><div><h2>${esc(heading)}</h2><div class="sub">按原文显示</div></div><div class="actions">${editButton(path)}</div></div>${problemNotices(E)}<div data-raw="${esc(path)}"><div class="loading">正在读取原文…</div></div></div>`;
+  return `<div class="wrap"><div class="head"><div><h2>${esc(heading)}</h2><div class="sub">Исходный текст</div></div><div class="actions">${editButton(path)}</div></div>${problemNotices(E)}<div data-raw="${esc(path)}"><div class="loading">Загрузка текста…</div></div></div>`;
 }
 
 function placeholderSVG(shot) {
@@ -1190,13 +1283,13 @@ function placeholderSVG(shot) {
     const [zoom, y] = size;
     figure = `<g class="ph-fig" transform="translate(45 ${(160 * y * 0.5 + 18).toFixed(1)}) scale(${zoom})" stroke-width="${(1.4 / zoom).toFixed(3)}"><circle cx="0" cy="-26" r="11"/><path d="M-24 22c0-17 10-30 24-30s24 13 24 30v60h-48z"/></g>`;
   }
-  return `<svg class="ph" viewBox="0 0 90 160" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><rect class="ph-bg" width="90" height="160"/>${figure}<text x="45" y="150" text-anchor="middle" font-size="9">${esc(shot.scale || "未写景别")}</text></svg>`;
+  return `<svg class="ph" viewBox="0 0 90 160" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><rect class="ph-bg" width="90" height="160"/>${figure}<text x="45" y="150" text-anchor="middle" font-size="9">${esc(term(shot.scale) || "Нет плана")}</text></svg>`;
 }
 
 /* ================================================================ episode context */
 
-/** A still's 「运镜」 as the cut list writes it: 固定, or 推近 6%. */
-const moveLabel = (cut) => (!cut.move || cut.move.kind === "固定" ? "固定" : cut.move.rate != null ? `${cut.move.kind} ${cut.move.rate}%/秒` : `${cut.move.kind} ${cut.move.amount}%`);
+/** Движение камеры на стоп-кадре из монтажного листа. */
+const moveLabel = (cut) => (!cut.move || cut.move.kind === "固定" ? "Без движения" : cut.move.rate != null ? `${term(cut.move.kind)} ${cut.move.rate}%/с` : `${term(cut.move.kind)} ${cut.move.amount}%`);
 
 function context(E) {
   const shots = E.board?.shots || [];
@@ -1240,7 +1333,7 @@ function thumb(C, shot, withSeconds = true) {
   const sf = startFrameState(C, shot);
   const clip = C.clipByShot[shot.id];
   const missing = sf.state === "bound_missing";
-  return `<div class="thumb${missing ? " thumb-missing" : ""}">${sf.frame ? `<img src="${esc(mediaUrl(sf.frame))}" alt="${esc(shot.title)} 起始帧" loading="lazy">` : placeholderSVG(shot)}${missing ? `<span class="missing-badge" title="${esc(`起始帧文件缺失：${sf.missingPath}`)}">${icon("alert")}缺图</span>` : ""}${clip ? `<span class="clip" title="已有素材">${fillIcon("play")}</span>` : ""}${withSeconds ? `<span class="sec">${esc(num(shot.sec))}s</span>` : ""}</div>`;
+  return `<div class="thumb${missing ? " thumb-missing" : ""}">${sf.frame ? `<img src="${esc(mediaUrl(sf.frame))}" alt="${esc(shot.title)} · Начальный кадр" loading="lazy">` : placeholderSVG(shot)}${missing ? `<span class="missing-badge" title="${esc(`Нет начального кадра · ${sf.missingPath}`)}">${icon("alert")}Нет файла</span>` : ""}${clip ? `<span class="clip" title="Материал готов">${fillIcon("play")}</span>` : ""}${withSeconds ? `<span class="sec">${esc(num(shot.sec))} с</span>` : ""}</div>`;
 }
 
 /* ================================================================ overview */
@@ -1249,13 +1342,13 @@ function aspectLabel(ratio) {
   const r = String(ratio || "").trim();
   if (!r) return "";
   const match = /^(\d+(?:\.\d+)?)\s*[:：/]\s*(\d+(?:\.\d+)?)$/.exec(r);
-  if (!match) return `画幅 ${r}`;
+  if (!match) return `Формат ${r}`;
   const w = Number(match[1]);
   const h = Number(match[2]);
-  if (!(w > 0 && h > 0)) return `画幅 ${r}`;
-  if (w < h) return `竖屏 ${r}`;
-  if (w > h) return `横屏 ${r}`;
-  return `方画幅 ${r}`;
+  if (!(w > 0 && h > 0)) return `Формат ${r}`;
+  if (w < h) return `Вертикально ${r}`;
+  if (w > h) return `Горизонтально ${r}`;
+  return `Квадрат ${r}`;
 }
 
 function viewOverview() {
@@ -1268,64 +1361,64 @@ function viewOverview() {
   const cut = rows.filter((row) => row.has.film || row.has.cut).reduce((sum, row) => sum + (row.cutSeconds || 0), 0);
   const whole = perEpisode ? count * perEpisode : 0;
   const todos = seriesTodos(rows);
-  const meta = [aspectLabel(series.format.aspect_ratio), `${count} 集`, perEpisode ? `每集目标 ${perEpisode} 秒` : ""].filter(Boolean);
+  const meta = [aspectLabel(series.format.aspect_ratio), seriesCount(count), perEpisode ? `по ${perEpisode} с` : ""].filter(Boolean);
   const kpi = (label, value, of, unit) => `<div class="kpi"><div class="k">${label}</div><div class="v">${value}<small>/ ${of} ${unit}</small></div><div class="bar"><i data-css="width:${of ? Math.min(100, (value / of) * 100) : 0}%"></i></div></div>`;
   const profile = series.rhythm;
   const projectFiles = (S.files || []).filter((file) => !episodeName(file.path) && creatorSection(file.path, S.status?.ownership));
   return `<div class="wrap" data-view="overview">
   <section class="hero">
     <div class="hero-t">
-      <div class="eyebrow">全剧 · ${esc(statusLabel)}</div>
-      <h1>《${esc(creatorTitle(series.title))}》</h1>
+      <div class="eyebrow">Сериал · ${esc(statusLabel)}</div>
+      <h1>«${esc(creatorTitle(series.title))}»</h1>
       <div class="meta">${meta.map((item) => `<span>${esc(item)}</span>`).join("")}</div>
       <div class="kpis">
-        ${kpi("剧本", withStage("script"), count, "集")}
-        ${kpi("分镜", withStage("board"), count, "集")}
-        ${kpi("成片", withStage("film"), count, "集")}
-        <div class="kpi"><div class="k">已剪时长</div><div class="v">${fmt(cut)}${whole ? `<small>/ ${fmt(whole)}</small>` : ""}</div><div class="bar"><i data-css="width:${whole ? Math.min(100, (cut / whole) * 100) : 0}%"></i></div></div>
+        ${kpi("Сценарий", withStage("script"), count, "сер.")}
+        ${kpi("Раскадровка", withStage("board"), count, "сер.")}
+        ${kpi("Видео", withStage("film"), count, "сер.")}
+        <div class="kpi"><div class="k">Смонтировано</div><div class="v">${fmt(cut)}${whole ? `<small>/ ${fmt(whole)}</small>` : ""}</div><div class="bar"><i data-css="width:${whole ? Math.min(100, (cut / whole) * 100) : 0}%"></i></div></div>
       </div>
     </div>
     <div class="card next${todos.some((item) => item.next.kind === "fix") ? " has-must" : ""}" id="nextSteps">
-      <div class="eyebrow">下一步</div>
+      <div class="eyebrow">Следующие шаги</div>
       ${todos.length ? todos.map((item, i) => `<div class="todo" data-ep="${esc(item.row.id)}"><span class="num ${i ? "soft" : ""}">${i + 1}</span><div><div class="t"><span class="mono">${esc(item.row.id)}</span> · ${esc(item.next.text)}</div><div class="d">${esc(todoDetail(item.row, item.next))}</div></div>
-        <div class="acts">${askButton(item.next.ask, i === 0)}<a class="btn sm ghost" href="${esc(item.next.href)}">打开</a></div></div>`).join("") : `<div class="todo"><span class="num">✓</span><div><div class="t">${rows.length ? "每一集都走完了" : "还没有分集"}</div><div class="d">${rows.length ? "可以在对话里请助手导出。" : "在对话里请助手建立第一集。"}</div></div></div>`}
+        <div class="acts">${askButton(item.next.ask, i === 0)}<a class="btn sm ghost" href="${esc(item.next.href)}">Открыть</a></div></div>`).join("") : `<div class="todo"><span class="num">✓</span><div><div class="t">${rows.length ? "Все серии готовы" : "Пока нет серий"}</div><div class="d">${rows.length ? "Попросите ассистента экспортировать их в чате." : "Попросите ассистента создать первую серию в чате."}</div></div></div>`}
     </div>
   </section>
 
-  <div class="section-t"><h3>分集进度</h3><span class="n">${rows.length} 集</span></div>
+  <div class="section-t"><h3>Готовность серий</h3><span class="n">${rows.length}</span></div>
   ${rows.length ? `<div class="scroll-fade matrix-shell"><div class="card matrix-wrap" data-scroll-fade><table class="matrix">
     <thead>
-      <tr><th>集</th><th>集名</th>${STAGES.map((stage) => `<th class="c">${stage.label}</th>`).join("")}<th>时长 / 目标</th><th>下一步</th></tr>
+      <tr><th>Серия</th><th>Название</th>${STAGES.map((stage) => `<th class="c">${stage.label}</th>`).join("")}<th>Время / цель</th><th>Дальше</th></tr>
     </thead>
     <tbody>${rows.map((row) => {
       const next = nextFor(row);
       const dur = row.cutSeconds || row.seconds;
       const dim = isEpisodeEmpty(row);
       return `<tr data-go="#/${esc(row.id)}" data-episode="${esc(row.id)}" class="${dim ? "dim" : ""}"><td class="ep"><a href="#/${esc(row.id)}">${esc(row.id)}</a></td><td class="ttl">${esc(episodeDisplayTitle(row))}</td>
-      ${STAGES.map((stage) => { const warn = stage.key === "review" && reviewNeedsAttention(row); const on = row.has[stage.key]; const warnNote = row.review.must ? "：有必须改的意见" : `：${row.reviewLabel || "审查未通过"}`;
-        const titleText = `${stage.label}${warn ? esc(warnNote) : on ? "：已有" : "：还没有"}`;
+      ${STAGES.map((stage) => { const warn = stage.key === "review" && reviewNeedsAttention(row); const on = row.has[stage.key]; const warnNote = row.review.must ? " · есть обязательные правки" : ` · ${term(row.reviewLabel) || "проверка не пройдена"}`;
+        const titleText = `${stage.label}${warn ? esc(warnNote) : on ? " · готово" : " · пока пусто"}`;
         const inner = `${warn ? icon("alert") : on ? icon("check") : ""}<span class="sr-only">${titleText}</span>`;
         const pip = (on || warn) && STAGE_VIEW[stage.key]
           ? `<a class="pip ${warn ? "warn" : "on"}" title="${titleText}" href="#/${esc(row.id)}/${STAGE_VIEW[stage.key]}" data-stage="${stage.key}" data-on="${on ? 1 : 0}">${inner}</a>`
           : `<span class="pip" title="${titleText}" data-stage="${stage.key}" data-on="${on ? 1 : 0}">${inner}</span>`;
         return `<td><div class="cell">${pip}</div></td>`; }).join("")}
       <td>${dur ? `<div class="dur"><span class="mono">${fmt(dur)}</span>${perEpisode ? `<span class="bar"><i data-css="width:${Math.min(100, (dur / (perEpisode * 1.25)) * 100)}%"></i><span class="tgt" data-css="left:80%"></span></span>` : ""}</div>` : '<span class="muted">—</span>'}</td>
-      <td class="nextcell">${dim ? '<span class="muted">未开始</span>' : next.kind === "fix" ? `<b>${esc(next.text)}</b>` : esc(next.text)}</td></tr>`; }).join("")}</tbody>
+      <td class="nextcell">${dim ? '<span class="muted">Не начата</span>' : next.kind === "fix" ? `<b>${esc(next.text)}</b>` : esc(next.text)}</td></tr>`; }).join("")}</tbody>
   </table></div></div>
   <div class="ep-cards">${rows.map((row) => { const next = nextFor(row); const dur = row.cutSeconds || row.seconds;
-    return `<a class="card ep-card" href="#/${esc(row.id)}" data-episode="${esc(row.id)}"><div class="r1"><span class="ep">${esc(row.id)}</span><span class="ttl">${esc(episodeDisplayTitle(row))}</span>${row.review.must ? `<span class="revdot">${icon("alert")}${row.review.must} 必须改</span>` : reviewNeedsAttention(row) ? `<span class="revdot">${icon("alert")}${esc(row.reviewLabel || "待复核")}</span>` : ""}</div>
+    return `<a class="card ep-card" href="#/${esc(row.id)}" data-episode="${esc(row.id)}"><div class="r1"><span class="ep">${esc(row.id)}</span><span class="ttl">${esc(episodeDisplayTitle(row))}</span>${row.review.must ? `<span class="revdot">${icon("alert")}Обязательно · ${row.review.must}</span>` : reviewNeedsAttention(row) ? `<span class="revdot">${icon("alert")}${esc(term(row.reviewLabel) || "Перепроверить")}</span>` : ""}</div>
     <div class="segs" aria-hidden="true">${STAGES.map((stage) => `<i class="${stage.key === "review" ? (!row.has.review ? "" : reviewPassed(row) ? "on" : "warn") : row.has[stage.key] ? "on" : ""}"></i>`).join("")}</div>
-    <div class="r3"><span>${STAGES.filter((stage) => row.has[stage.key]).length}/8 · ${dur ? fmt(dur) : "—"}</span><span>${esc(next.kind === "done" ? "可以导出" : next.text)}</span></div></a>`; }).join("")}</div>` : `<div class="empty"><h3>还没有分集</h3></div>`}
+    <div class="r3"><span>${STAGES.filter((stage) => row.has[stage.key]).length}/8 · ${dur ? fmt(dur) : "—"}</span><span>${esc(next.kind === "done" ? "Можно экспортировать" : next.text)}</span></div></a>`; }).join("")}</div>` : `<div class="empty"><h3>Пока нет серий</h3></div>`}
 
   <div class="twocol">
-    <div><div class="section-t"><h3>节奏目标</h3>${profile ? "" : '<span class="n">尚未设定</span>'}</div>
+    <div><div class="section-t"><h3>Параметры ритма</h3>${profile ? "" : '<span class="n">Не заданы</span>'}</div>
       ${(() => { const pRows = rhythmProfileRows(profile); return pRows.length ? `<div class="card profile">${pRows.map(([key, value]) => `<div class="row"><span class="k">${key}</span><span class="v">${esc(value)}</span></div>`).join("")}</div>`
-      : `<div class="empty"><p>尚未设定节奏目标</p>${askButton("请为这部剧提出节奏目标，我确认后写入项目。", false, "复制给助手")}</div>`; })()}</div>
-    <div><div class="section-t"><h3>人物</h3></div>
-      ${series.cast.length ? `<div class="card cast">${series.cast.map((person) => `<a class="person" href="#/${esc(person.ep)}/settings/${encodeURIComponent(settingKey("人物", person.name))}"><span class="tile">${esc(person.name[0] || "?")}</span><div><div class="pn">${esc(person.name)}</div><div class="pd">${esc(person.desc)}</div><div class="pd">${esc(person.ep)} · ${person.shots} 镜</div></div></a>`).join("")}</div>` : '<div class="empty"><p>暂无人物设定</p></div>'}</div>
+      : `<div class="empty"><p>Параметры ритма ещё не заданы</p>${askButton("Предложи параметры ритма для этого сериала. Запиши их в проект после моего подтверждения.", false, "Для ассистента")}</div>`; })()}</div>
+    <div><div class="section-t"><h3>Персонажи</h3></div>
+      ${series.cast.length ? `<div class="card cast">${series.cast.map((person) => `<a class="person" href="#/${esc(person.ep)}/settings/${encodeURIComponent(settingKey("人物", person.name))}"><span class="tile">${esc(person.name[0] || "?")}</span><div><div class="pn">${esc(person.name)}</div><div class="pd">${esc(person.desc)}</div><div class="pd">${esc(person.ep)} · ${shotsCount(person.shots)}</div></div></a>`).join("")}</div>` : '<div class="empty"><p>Персонажей пока нет</p></div>'}</div>
   </div>
 
-  ${projectFiles.length ? `<div class="section-t"><h3>项目文件</h3><span class="n">${projectFiles.length} 份</span><a class="more" href="#/files">全部文件 →</a></div>
+  ${projectFiles.length ? `<div class="section-t"><h3>Файлы проекта</h3><span class="n">${projectFiles.length}</span><a class="more" href="#/files">Все файлы →</a></div>
   <div class="card files-list">${projectFiles.slice(0, 8).map(fileRow).join("")}</div>` : ""}
 </div>`;
 }
@@ -1333,7 +1426,7 @@ function viewOverview() {
 function todoDetail(row, next) {
   if (next.kind === "fix" || next.kind === "legacy" || (next.kind === "review" && next.detail)) return next.detail || "";
   const done = DOCUMENT_STAGES.filter((stage) => row.has[stage.key]).map((stage) => stage.label);
-  return done.length ? `已有：${done.join("、")}` : "还没有任何文档";
+  return done.length ? `Готово · ${done.join(", ")}` : "Документов пока нет";
 }
 
 function fileRow(file) {
@@ -1352,63 +1445,63 @@ function viewEpisode(row, E) {
   const spoken = C.scenes.flatMap((scene) => scene.blocks).filter((block) => block.k === "line").length;
   const kfCount = keyframeCopyUnits(C.shots).length;
   const facts = {
-    script: E.script ? `${C.scenes.length} 场 · ${spoken} 句台词${E.metrics.vo != null ? ` · 旁白 ${pct(E.metrics.vo)}` : ""}` : "按原文阅读",
-    settings: E.settings ? `${E.settings.items.length} 项${E.settings.era.period ? ` · 时代：${E.settings.era.period}` : ""}` : "按原文阅读",
-    board: E.board ? `${C.shots.length} 镜 · ${num(C.total)} 秒${E.metrics.avg != null ? ` · 平均 ${num(E.metrics.avg)} 秒` : ""}` : "按原文阅读",
-    prompts: `图片 ${E.imagePrompts?.length ?? "—"} 条${kfCount ? ` · 关键帧 ${kfCount} 条` : ""} · 视频 ${E.videoPrompts ? videoCopyUnits(row, E).length : "—"} 条${E.musicPrompts?.length ? ` · 配乐 ${E.musicPrompts.length} 条` : ""}`,
-    film: E.cutlist ? `${C.cuts.length} 段 · ${fmt(C.cutTotal)}${E.media.film ? " · 已渲染成片" : " · 未渲染"}` : E.media.film ? "已有成片" : "按原文阅读",
-    review: E.review ? `${E.review.verdict || "已写"} · 必须改 ${counts.must} · 建议改 ${counts.should} · 可以更好 ${counts.could}` : "按原文阅读",
+    script: E.script ? `${scenesCount(C.scenes.length)} · ${amount(spoken, "реплика", "реплики", "реплик")}${E.metrics.vo != null ? ` · за кадром ${pct(E.metrics.vo)}` : ""}` : "Открыть текст",
+    settings: E.settings ? `${amount(E.settings.items.length, "элемент", "элемента", "элементов")}${E.settings.era.period ? ` · эпоха · ${E.settings.era.period}` : ""}` : "Открыть текст",
+    board: E.board ? `${shotsCount(C.shots.length)} · ${num(C.total)} с${E.metrics.avg != null ? ` · в среднем ${num(E.metrics.avg)} с` : ""}` : "Открыть текст",
+    prompts: `Изображения ${E.imagePrompts?.length ?? "—"}${kfCount ? ` · ключевые кадры ${kfCount}` : ""} · видео ${E.videoPrompts ? videoCopyUnits(row, E).length : "—"}${E.musicPrompts?.length ? ` · музыка ${E.musicPrompts.length}` : ""}`,
+    film: E.cutlist ? `${amount(C.cuts.length, "фрагмент", "фрагмента", "фрагментов")} · ${fmt(C.cutTotal)}${E.media.film ? " · видео готово" : " · без рендера"}` : E.media.film ? "Видео готово" : "Открыть текст",
+    review: E.review ? `${term(E.review.verdict) || "Готово"} · обязательно ${counts.must} · рекомендуем ${counts.should} · идеи ${counts.could}` : "Открыть текст",
   };
   const docRows = [
-    ["script", "剧本", row.has.script, "剧本.md"],
-    ["settings", "视觉设定", row.has.settings, "视觉设定.md"],
-    ["board", "分镜", row.has.board, "分镜.md"],
-    ["prompts", "提示词", row.has.imgp || row.has.vidp, row.has.imgp && row.has.vidp ? "图片提示词.md · 视频提示词.md" : row.has.imgp ? "图片提示词.md" : "视频提示词.md"],
-    ["film", "剪辑与成片", row.has.cut || row.has.film, "剪辑单.md"],
-    ["review", "审查", row.has.review, "审查意见"],
+    ["script", "Сценарий", row.has.script, "Сценарий.md"],
+    ["settings", "Визуальные настройки", row.has.settings, "Визуальные настройки.md"],
+    ["board", "Раскадровка", row.has.board, "Раскадровка.md"],
+    ["prompts", "Промпты", row.has.imgp || row.has.vidp, row.has.imgp && row.has.vidp ? "Промпты изображений.md · Промпты видео.md" : row.has.imgp ? "Промпты изображений.md" : "Промпты видео.md"],
+    ["film", "Монтаж и видео", row.has.cut || row.has.film, "Монтажный лист.md"],
+    ["review", "Проверка", row.has.review, "Результаты проверки"],
   ];
   const checks = rhythmChecks(E.metrics, C.profile, C.target);
   const others = (S.files || []).filter((file) => episodeName(file.path) === row.id && !isStageDocument(file.path));
   const still = C.shots.map((shot) => C.frame(shot)).find(Boolean);
   const poster = E.media.film
-    ? `<div class="poster"><video src="${esc(mediaUrl(E.media.film))}#t=0.5" ${still ? `poster="${esc(mediaUrl(still))}"` : ""} preload="metadata" muted playsinline aria-label="成片画面"></video><a class="btn primary play" href="#/${esc(row.id)}/film">${fillIcon("play")}播放成片 ${fmt(C.cutTotal || 0)}</a></div>`
+    ? `<div class="poster"><video src="${esc(mediaUrl(E.media.film))}#t=0.5" ${still ? `poster="${esc(mediaUrl(still))}"` : ""} preload="metadata" muted playsinline aria-label="Видео серии"></video><a class="btn primary play" href="#/${esc(row.id)}/film">${fillIcon("play")}Смотреть ${fmt(C.cutTotal || 0)}</a></div>`
     : C.shots.find((shot) => C.frame(shot))
-      ? `<div class="poster"><img src="${esc(mediaUrl(C.frame(C.shots.find((shot) => C.frame(shot)))))}" alt="起始帧"><a class="btn play" href="#/${esc(row.id)}/film">暂无成片</a></div>`
-      : `<div class="poster empty-poster"><span class="ph-note">暂无成片</span></div>`;
+      ? `<div class="poster"><img src="${esc(mediaUrl(C.frame(C.shots.find((shot) => C.frame(shot)))))}" alt="Первый кадр"><a class="btn play" href="#/${esc(row.id)}/film">Видео пока нет</a></div>`
+      : `<div class="poster empty-poster"><span class="ph-note">Видео пока нет</span></div>`;
   return `<div class="wrap" data-view="episode"><div class="ephome">
     <div>${poster}</div>
     <div>
-      <div class="head"><div><div class="eyebrow">${esc(row.id)}</div><h2 class="serif">${esc(row.title || "未命名")}</h2><div class="sub">${[C.scenes.length ? `${C.scenes.length} 场` : "", C.shots.length ? `${C.shots.length} 镜` : "", C.shots.length ? `${num(C.total)} 秒${C.target != null ? `（目标 ${C.target} 秒）` : ""}` : ""].filter(Boolean).join(" · ") || "还没有正文"}</div></div></div>
+      <div class="head"><div><div class="eyebrow">${esc(row.id)}</div><h2 class="serif">${esc(row.title || "Без названия")}</h2><div class="sub">${[C.scenes.length ? `${scenesCount(C.scenes.length)}` : "", C.shots.length ? `${shotsCount(C.shots.length)}` : "", C.shots.length ? `${num(C.total)} с${C.target != null ? ` (план ${C.target} с)` : ""}` : ""].filter(Boolean).join(" · ") || "Текста пока нет"}</div></div></div>
       ${problemNotices(E)}
       ${next.kind !== "done" ? `<div class="card next${next.kind === "fix" ? " has-must" : ""}"><div class="todo"><span class="num">!</span><div><div class="t">${esc(next.text)}</div><div class="d">${esc(todoDetail(row, next))}</div></div>
-        <div class="acts">${askButton(next.ask)}${next.href !== `#/${row.id}` ? `<a class="btn sm ghost" href="${esc(next.href)}">去看</a>` : ""}</div></div></div>` : ""}
-      ${checks.length ? `<div class="section-t"><h3>对照节奏目标</h3></div><div class="gauges">${checks.map((check) => gauge(check, C)).join("")}</div>` : ""}
-      <div class="section-t"><h3>本集文档</h3></div>
+        <div class="acts">${askButton(next.ask)}${next.href !== `#/${row.id}` ? `<a class="btn sm ghost" href="${esc(next.href)}">Открыть</a>` : ""}</div></div></div>` : ""}
+      ${checks.length ? `<div class="section-t"><h3>Ритм серии</h3></div><div class="gauges">${checks.map((check) => gauge(check, C)).join("")}</div>` : ""}
+      <div class="section-t"><h3>Документы серии</h3></div>
       <div class="card pipeline">${docRows.map(([key, name, present]) => {
         const revWarn = key === "review" && (counts.must > 0 || !reviewPassed(row, E.review));
         return present
           ? `<a class="pl-row" href="#/${esc(row.id)}/${key}"><span class="pip ${revWarn ? "warn" : "on"}">${revWarn ? icon("alert") : icon("check")}</span><span class="nm">${name}</span><span class="fx">${esc(facts[key])}</span><span class="go">${icon("right")}</span></a>`
-          : `<a class="pl-row" href="#/${esc(row.id)}/${key}"><span class="pip"></span><span class="nm">${name}</span><span class="fx muted">还没有</span><span class="go">${icon("right")}</span></a>`;
+          : `<a class="pl-row" href="#/${esc(row.id)}/${key}"><span class="pip"></span><span class="nm">${name}</span><span class="fx muted">Пока пусто</span><span class="go">${icon("right")}</span></a>`;
       }).join("")}</div>
-      ${others.length ? `<div class="section-t"><h3>本集其他文件</h3><span class="n">${others.length} 份</span></div><div class="card files-list">${others.map(fileRow).join("")}</div>` : ""}
+      ${others.length ? `<div class="section-t"><h3>Другие файлы серии</h3><span class="n">${others.length}</span></div><div class="card files-list">${others.map(fileRow).join("")}</div>` : ""}
     </div></div></div>`;
 }
 
 function isStageDocument(path) {
   const parts = pathSegments(path);
-  return parts.length === 3 && ["剧本.md", "视觉设定.md", "分镜.md", "图片提示词.md", "视频提示词.md", "剪辑单.md"].includes(parts[2]) || /-审查\.md$/.test(parts.at(-1) || "");
+  return parts.length === 3 && DOCUMENT_KEYS.has(parts[2].toLowerCase()) || /-(?:审查|проверка)\.md$/i.test(parts.at(-1) || "");
 }
 
 function viewLegacyEpisode(row) {
   const files = (S.files || []).filter((file) => episodeName(file.path) === row.id && creatorSection(file.path));
-  return `<div class="wrap" data-view="episode"><div class="head"><div><div class="eyebrow">${esc(row.id)}</div><h2 class="serif">${esc(row.title || row.id)}</h2><div class="sub">这一集是旧版格式，按原文阅读</div></div></div>
-    <div class="card files-list">${files.map(fileRow).join("") || '<p class="muted small">没有可读的文件。</p>'}</div></div>`;
+  return `<div class="wrap" data-view="episode"><div class="head"><div><div class="eyebrow">${esc(row.id)}</div><h2 class="serif">${esc(row.title || row.id)}</h2><div class="sub">Серия в старом формате. Доступны исходные файлы.</div></div></div>
+    <div class="card files-list">${files.map(fileRow).join("") || '<p class="muted small">Нет доступных файлов.</p>'}</div></div>`;
 }
 
 function gauge(check, C) {
   const share = Boolean(check.share);
   const value = share ? pct(check.value) : num(check.value);
-  const goal = share ? pct(check.goal) : `${num(check.goal)} 秒`;
+  const goal = share ? pct(check.goal) : `${num(check.goal)} с`;
   let max, fill, zone, tick, foot = "";
   if (check.key === "seconds") {
     max = check.goal * 1.3; fill = check.value / max; zone = [check.goal * 0.9 / max, check.goal * 1.1 / max]; tick = check.goal / max;
@@ -1416,14 +1509,14 @@ function gauge(check, C) {
     max = Math.max(check.goal * 2, check.value * 1.2); fill = check.value / max; zone = [(check.goal - 0.5) / max, (check.goal + 0.5) / max]; tick = check.goal / max;
   } else if (check.key === "close") {
     fill = check.value; zone = [check.goal, 1]; tick = check.goal;
-    foot = `${C.E.metrics.closeCount || 0}/${C.shots.length} 镜${C.E.metrics.unsized > 0 ? ` · ${C.E.metrics.unsized} 镜无景别` : ""}`;
+    foot = `${C.E.metrics.closeCount || 0}/${shotsCount(C.shots.length)}${C.E.metrics.unsized > 0 ? ` · без крупности — ${C.E.metrics.unsized}` : ""}`;
   } else {
     fill = check.value; zone = [0, check.goal]; tick = check.goal;
   }
   const clamp = (x) => Math.max(0, Math.min(100, x * 100));
   return `<div class="card gauge" data-gauge="${check.key}" ${check.ok == null ? "" : ` data-ok="${check.ok ? 1 : 0}"`}><div class="k"><span>${check.label}</span>${check.ok == null ? gap(check.value, check.goal) : statusMark(check.ok)}</div>
-    <div class="v">${value}<small>${share ? "" : "秒 · "}${check.rule} ${goal}</small></div>
-    <div class="bullet" role="img" aria-label="${esc(`${check.label} ${value}，${check.rule} ${goal}`)}"><span class="zone" data-css="left:${clamp(zone[0])}%;width:${clamp(zone[1]) - clamp(zone[0])}%"></span><span class="fill" data-css="width:${clamp(fill)}%"></span><span class="tick" data-css="left:${clamp(tick)}%"></span></div>
+    <div class="v">${value}<small>${share ? "" : "с · "}${check.rule} ${goal}</small></div>
+    <div class="bullet" role="img" aria-label="${esc(`${check.label} ${value}, ${check.rule} ${goal}`)}"><span class="zone" data-css="left:${clamp(zone[0])}%;width:${clamp(zone[1]) - clamp(zone[0])}%"></span><span class="fill" data-css="width:${clamp(fill)}%"></span><span class="tick" data-css="left:${clamp(tick)}%"></span></div>
     ${foot ? `<div class="foot">${esc(foot)}</div>` : ""}</div>`;
 }
 
@@ -1431,7 +1524,7 @@ function gauge(check, C) {
 
 function viewScript(row, E, arg) {
   if (!row.has.script) return missingView(row, "script");
-  if (!E.script) return rawFallback(E, E.docs["剧本.md"], "剧本");
+  if (!E.script) return rawFallback(E, E.docs["剧本.md"], "Сценарий");
   const C = context(E);
   const speakers = {};
   for (const block of C.scenes.flatMap((scene) => scene.blocks)) if (block.k === "line") speakers[block.who] = (speakers[block.who] || 0) + 1;
@@ -1439,28 +1532,28 @@ function viewScript(row, E, arg) {
   const shotsIn = (id) => C.shots.filter((shot) => shot.scene === id);
   const mark = (text) => {
     const shot = lineShot(C.lines, text);
-    return shot ? `<a class="shotref" href="#/${esc(row.id)}/board/${esc(shot)}" title="在第 ${esc(sceneShort(shot))} 镜">${icon("film")}${esc(sceneShort(shot))}</a>` : "";
+    return shot ? `<a class="shotref" href="#/${esc(row.id)}/board/${esc(shot)}" title="В кадре ${esc(sceneShort(shot))}">${icon("film")}${esc(sceneShort(shot))}</a>` : "";
   };
   const block = (b) => {
     if (b.k === "action") return `<p class="blk action">${esc(b.text)}</p>`;
-    if (b.k === "line") return `<div class="dlg ${b.tag === "VO" ? "vo" : ""}" data-line="${esc(b.text)}"><div class="who">${esc(b.who)}${b.tag ? `<span class="tag ${b.tag.toLowerCase()}">${b.tag === "VO" ? "旁白" : "画外"}</span>` : ""}${mark(b.text)}</div>${b.paren ? `<div class="paren">（${esc(b.paren)}）</div>` : ""}<div class="said">${esc(b.text)}</div></div>`;
-    if (b.tag === "画面文字") return `<div class="onscreen" data-line="${esc(b.text)}"><span class="lab">画面文字</span>${esc(b.text)}${mark(b.text)}</div>`;
-    return `<div class="sfx" data-line="${esc(b.text)}"><span class="tag">${esc(b.tag === "SFX" ? "音效" : b.tag)}</span><span>${esc(b.text)}</span></div>`;
+    if (b.k === "line") return `<div class="dlg ${b.tag === "VO" ? "vo" : ""}" data-line="${esc(b.text)}"><div class="who">${esc(b.who)}${b.tag ? `<span class="tag ${b.tag.toLowerCase()}">${b.tag === "VO" ? "Закадровый голос" : "Вне кадра"}</span>` : ""}${mark(b.text)}</div>${b.paren ? `<div class="paren">(${esc(b.paren)})</div>` : ""}<div class="said">${esc(b.text)}</div></div>`;
+    if (b.tag === "画面文字") return `<div class="onscreen" data-line="${esc(b.text)}"><span class="lab">Текст в кадре</span>${esc(b.text)}${mark(b.text)}</div>`;
+    return `<div class="sfx" data-line="${esc(b.text)}"><span class="tag">${esc(b.tag === "SFX" ? "Звук" : term(b.tag))}</span><span>${esc(b.text)}</span></div>`;
   };
   const sceneFindings = C.findings.filter((finding) => finding.targets.some((id) => /SC\d+$/.test(id)));
   return `<div class="wrap" data-view="script">${problemNotices(E)}<div class="script">
-    <aside class="rail left"><div><h4>场次</h4>${C.scenes.map((scene) => { const shots = shotsIn(scene.id);
-      return `<a class="scene-link" href="#/${esc(row.id)}/script/${esc(scene.id)}" ${arg === scene.id ? 'aria-current="true"' : ""}><div class="id">${esc(sceneShort(scene.id))}</div><div class="pl">${esc(scene.place)}</div><div class="m">${esc(scene.space)} · ${esc(scene.time)}${shots.length ? ` · ${shots.length} 镜 · ${num(shots.reduce((sum, shot) => sum + shot.sec, 0))} 秒` : ""}</div></a>`; }).join("")}</div>
+    <aside class="rail left"><div><h4>Сцены</h4>${C.scenes.map((scene) => { const shots = shotsIn(scene.id);
+      return `<a class="scene-link" href="#/${esc(row.id)}/script/${esc(scene.id)}" ${arg === scene.id ? 'aria-current="true"' : ""}><div class="id">${esc(sceneShort(scene.id))}</div><div class="pl">${esc(scene.place)}</div><div class="m">${esc(term(scene.space))} · ${esc(scene.time)}${shots.length ? ` · ${shotsCount(shots.length)} · ${num(shots.reduce((sum, shot) => sum + shot.sec, 0))} с` : ""}</div></a>`; }).join("")}</div>
     </aside>
-    <article class="page" aria-label="剧本">
-      <div class="page-bar"><span class="actions">${editButton(E.docs["剧本.md"], "", "编辑原文", "btn sm ghost")}</span></div>
+    <article class="page" aria-label="Сценарий">
+      <div class="page-bar"><span class="actions">${editButton(E.docs["剧本.md"], "", "Править", "btn sm ghost")}</span></div>
       <h1>${esc(E.script.title || row.title || row.id)}</h1>
-      ${C.scenes.map((scene) => `<div class="slug" id="${esc(scene.id)}"><span class="id">${esc(sceneShort(scene.id))}</span><span class="pl">${esc(scene.space)} · ${esc(scene.place)} · ${esc(scene.time)}</span>${shotsIn(scene.id).length ? `<a class="go btn sm ghost" href="#/${esc(row.id)}/board?scene=${esc(scene.id)}">${shotsIn(scene.id).length} 镜 ${icon("right")}</a>` : ""}</div>${scene.blocks.map(block).join("")}`).join("")}
+      ${C.scenes.map((scene) => `<div class="slug" id="${esc(scene.id)}"><span class="id">${esc(sceneShort(scene.id))}</span><span class="pl">${esc(term(scene.space))} · ${esc(scene.place)} · ${esc(scene.time)}</span>${shotsIn(scene.id).length ? `<a class="go btn sm ghost" href="#/${esc(row.id)}/board?scene=${esc(scene.id)}">${shotsCount(shotsIn(scene.id).length)} ${icon("right")}</a>` : ""}</div>${scene.blocks.map(block).join("")}`).join("")}
     </article>
     <aside class="rail right">
-      <div><h4>台词</h4><div class="card speakers">${Object.entries(speakers).sort((a, b) => b[1] - a[1]).map(([who, n]) => `<div class="spk"><span>${esc(who)}</span><span class="bar"><i data-css="width:${(n / most) * 100}%"></i></span><span class="c">${n}</span></div>`).join("") || '<span class="muted small">没有台词</span>'}</div></div>
-      ${C.profile?.vo_share_max != null && E.metrics.vo != null ? `<div><h4>旁白占比</h4>${gauge(rhythmChecks(E.metrics, C.profile, null).find((check) => check.key === "vo"), C)}</div>` : ""}
-      ${sceneFindings.length ? `<div><h4>审查意见</h4>${sceneFindings.map((finding) => `<a class="card rail-card" href="#/${esc(row.id)}/review/${esc(finding.id)}"><span class="tag ${finding.sev}">${SEVERITY_LABEL[finding.sev]}</span><div class="t">${esc(finding.title)}</div></a>`).join("")}</div>` : ""}
+      <div><h4>Реплики</h4><div class="card speakers">${Object.entries(speakers).sort((a, b) => b[1] - a[1]).map(([who, n]) => `<div class="spk"><span>${esc(who)}</span><span class="bar"><i data-css="width:${(n / most) * 100}%"></i></span><span class="c">${n}</span></div>`).join("") || '<span class="muted small">Нет реплик</span>'}</div></div>
+      ${C.profile?.vo_share_max != null && E.metrics.vo != null ? `<div><h4>Доля закадровой речи</h4>${gauge(rhythmChecks(E.metrics, C.profile, null).find((check) => check.key === "vo"), C)}</div>` : ""}
+      ${sceneFindings.length ? `<div><h4>Замечания</h4>${sceneFindings.map((finding) => `<a class="card rail-card" href="#/${esc(row.id)}/review/${esc(finding.id)}"><span class="tag ${finding.sev}">${SEVERITY_LABEL[finding.sev]}</span><div class="t">${esc(finding.title)}</div></a>`).join("")}</div>` : ""}
     </aside></div></div>`;
 }
 
@@ -1471,7 +1564,7 @@ function stripHTML(C, row, selected, keep) {
   const bars = C.shots.map((shot) => {
     const rung = SCALE_RUNG[shot.scale];
     const on = !keep || keep(shot);
-    const tip = `${shot.title} · ${num(shot.sec)}s · ${shot.scale || "未写景别"}`;
+    const tip = `${shot.title} · ${num(shot.sec)} с · ${term(shot.scale) || "Крупность не указана"}`;
     cursor += shot.sec;
     return `<button class="sb ${rung ? `s${rung}` : "unsized"} ${selected === shot.id ? "sel" : ""} ${on ? "" : "dim"}" type="button" data-css="flex-grow:${Math.max(0.2, shot.sec)}" data-shot="${esc(shot.id)}" data-tip-b="${esc(shot.n)}" data-tip="${esc(tip)}" aria-label="${esc(`${shot.n} ${tip}`)}">${shot.close ? '<span class="cl"></span>' : ""}${esc(String(Number(shot.n) || shot.n))}</button>`;
   }).join("");
@@ -1482,26 +1575,26 @@ function stripHTML(C, row, selected, keep) {
   for (const shot of C.shots) { if (shot.scene !== last) { scenes.push([shot.scene, acc]); last = shot.scene; } acc += shot.sec; }
   const ticks = [];
   const step = total > 120 ? 20 : 10;
-  for (let x = 0; x <= total + 0.001; x += step) ticks.push(`<span data-css="left:${(x / total) * 100}%">${x}s</span>`);
+  for (let x = 0; x <= total + 0.001; x += step) ticks.push(`<span data-css="left:${(x / total) * 100}%">${x} с</span>`);
   const goal = C.target;
-  return `<div class="strip"><div class="strip-scenes">${scenes.map(([id, x], i) => `<span data-css="left:${(x / total) * 100}%;width:${(((scenes[i + 1]?.[1] ?? total) - x) / total) * 100}%">${esc(sceneShort(id) || "未写场次")}<em> ${esc(placeOf(C, id))}</em></span>`).join("")}</div>
+  return `<div class="strip"><div class="strip-scenes">${scenes.map(([id, x], i) => `<span data-css="left:${(x / total) * 100}%;width:${(((scenes[i + 1]?.[1] ?? total) - x) / total) * 100}%">${esc(sceneShort(id) || "Без сцены")}<em> ${esc(placeOf(C, id))}</em></span>`).join("")}</div>
     <div class="strip-bars">${bars}</div>
-    ${goal && goal <= total ? `<div class="strip-target" data-css="left:${(goal / total) * 100}%"><b>目标 ${goal}s</b></div>` : ""}
+    ${goal && goal <= total ? `<div class="strip-target" data-css="left:${(goal / total) * 100}%"><b>Цель ${goal} с</b></div>` : ""}
     <div class="strip-axis">${ticks.join("")}</div></div>`;
 }
 
 function soundFlags(C, shot) {
   const cut = C.cuts.find((item) => item.shot === shot.id || (Array.isArray(item.group_shots) && item.group_shots.includes(shot.id)));
   const flags = [];
-  if (cut?.subs.length) flags.push(`<span class="flag" title="有台词">${icon("voice")}台词</span>`);
-  if (shot.hasScreenText || cut?.texts.length) flags.push(`<span class="flag" title="有画面文字">${icon("text")}画面文字</span>`);
-  if (cut?.sfx.length) flags.push(`<span class="flag" title="有音效">${icon("sfx")}音效</span>`);
+  if (cut?.subs.length) flags.push(`<span class="flag" title="Есть реплики">${icon("voice")}Речь</span>`);
+  if (shot.hasScreenText || cut?.texts.length) flags.push(`<span class="flag" title="Есть текст в кадре">${icon("text")}Текст</span>`);
+  if (cut?.sfx.length) flags.push(`<span class="flag" title="Есть звуковые эффекты">${icon("sfx")}Звук</span>`);
   return flags.join("");
 }
 
 /** 场景站位: the staging a scene's shots inherit, shown as written. */
 function blockingRows(block) {
-  return `<dl class="blocking-dl">${block.rows.map(([key, value]) => `<dt>${esc(key)}</dt><dd>${esc(value)}</dd>`).join("")}</dl>`;
+  return `<dl class="blocking-dl">${block.rows.map(([key, value]) => `<dt>${esc(term(key))}</dt><dd>${esc(value)}</dd>`).join("")}</dl>`;
 }
 
 function blockingHTML(blocks) {
@@ -1509,34 +1602,34 @@ function blockingHTML(blocks) {
   const summaryItems = blocks.map((block) => `${sceneShort(block.scene)}${block.place ? ` ${block.place}` : ""}`).join(" / ");
   return `<details class="blocking-disclosure card" id="boardBlockingDetails"${S.blockingOpen ? " open" : ""}>
     <summary class="blocking-summary">
-      <span class="blocking-title">场景站位</span>
-      <span class="blocking-meta">${blocks.length} 场 · ${esc(summaryItems)}</span>
+      <span class="blocking-title">Мизансцена</span>
+      <span class="blocking-meta">${scenesCount(blocks.length)} · ${esc(summaryItems)}</span>
       <span class="blocking-chevron" aria-hidden="true">${icon("right")}</span>
     </summary>
-    <div class="blocking" id="boardBlocking">${blocks.map((block) => `<section class="card blocking-card" data-scene="${esc(block.scene)}"><h3>场景站位 · ${esc(sceneShort(block.scene))}${block.place ? ` ${esc(block.place)}` : ""}</h3>${blockingRows(block)}</section>`).join("")}</div>
+    <div class="blocking" id="boardBlocking">${blocks.map((block) => `<section class="card blocking-card" data-scene="${esc(block.scene)}"><h3>Мизансцена · ${esc(sceneShort(block.scene))}${block.place ? ` ${esc(block.place)}` : ""}</h3>${blockingRows(block)}</section>`).join("")}</div>
   </details>`;
 }
 
 function viewBoard(row, E, arg, q) {
   if (!row.has.board) return missingView(row, "board");
-  if (!E.board) return rawFallback(E, E.docs["分镜.md"], "分镜");
+  if (!E.board) return rawFallback(E, E.docs["分镜.md"], "Раскадровка");
   const C = context(E);
   const sceneFilter = q.get("scene") || null;
   const entityFilter = q.get("entity") || null;
   const parsedEntity = parseSettingKey(entityFilter);
   const keep = (shot) => (!sceneFilter || shot.scene === sceneFilter) && (!entityFilter || shot.basis.some((entry) => entry.name === parsedEntity.name && (!parsedEntity.cat || entry.cat === parsedEntity.cat)));
   const list = C.shots.filter(keep);
-  const note = sceneFilter ? `场次 ${sceneShort(sceneFilter)}` : entityFilter ? `出现「${parsedEntity.cat ? `${parsedEntity.cat} · ${parsedEntity.name}` : parsedEntity.name}」` : "";
+  const note = sceneFilter ? `Сцена ${sceneShort(sceneFilter)}` : entityFilter ? `В кадре «${parsedEntity.cat ? `${term(parsedEntity.cat)} · ${parsedEntity.name}` : parsedEntity.name}»` : "";
   const M = E.metrics;
   const P = C.profile;
-  const metric = (label, value, rule, ok) => `<div class="gauge"><div class="k"><span>${label}</span>${ok === null ? "" : statusMark(ok, ["符合", "留意"])}</div><div class="v">${value}</div><div class="rule">${esc(rule)}</div></div>`;
+  const metric = (label, value, rule, ok) => `<div class="gauge"><div class="k"><span>${label}</span>${ok === null ? "" : statusMark(ok, ["В норме", "Проверить"])}</div><div class="v">${value}</div><div class="rule">${esc(rule)}</div></div>`;
   const qs = location.hash.includes("?") ? `?${location.hash.split("?")[1]}` : "";
   const cards = list.map((shot) => { const found = findingsFor(C, shot.id);
     return `<article class="card shot ${arg === shot.id ? "sel" : ""}" data-shot="${esc(shot.id)}" id="c-${esc(shot.id)}" tabindex="0" aria-label="${esc(`${shot.n} ${shot.title}`)}">
       ${thumb(C, shot)}
       <div><div class="hd"><span class="no">${esc(shot.n)}</span><span class="tt">${esc(shot.title)}</span></div>
-        <div class="pills"><span class="pill">${esc(shot.scale || "未写景别")}</span>${shot.moveKind ? `<span class="pill">${esc(shot.moveKind)}</span>` : ""}</div>
-        <div class="chain"><div><b>起</b><span>${esc(shot.start)}</span></div><div><b>动</b><span>${esc(shot.action)}</span></div><div><b>终</b><span>${esc(shot.end)}</span></div></div>
+        <div class="pills"><span class="pill">${esc(term(shot.scale) || "Нет плана")}</span>${shot.moveKind ? `<span class="pill">${esc(term(shot.moveKind))}</span>` : ""}</div>
+        <div class="chain"><div><b>Начало</b><span>${esc(shot.start)}</span></div><div><b>Действие</b><span>${esc(shot.action)}</span></div><div><b>Финал</b><span>${esc(shot.end)}</span></div></div>
         <div class="sndrow">${soundFlags(C, shot)}</div></div>
       ${found.length ? `<span class="rev"><span class="revdot ${found[0].sev === "must" ? "" : found[0].sev}">${icon("alert")}${found.length}</span></span>` : ""}
     </article>`; }).join("");
@@ -1544,25 +1637,25 @@ function viewBoard(row, E, arg, q) {
     const sf = startFrameState(C, shot);
     const missing = sf.state === "bound_missing";
     const flags = soundFlags(C, shot);
-    return `<tr data-shot="${esc(shot.id)}" class="${arg === shot.id ? "sel" : ""}"><td><div class="mini${missing ? " thumb-missing" : ""}"${missing ? ` title="${esc(`起始帧文件缺失：${sf.missingPath}`)}"` : ""}>${sf.frame ? `<img src="${esc(mediaUrl(sf.frame))}" alt="">` : placeholderSVG(shot)}</div></td><td class="mono">${esc(shot.n)}</td><td><b>${esc(shot.title)}</b></td><td class="mono col-sec">${esc(num(shot.sec))}s</td><td class="col-scale">${esc(shot.scale || "—")}</td><td class="hide-m col-move">${esc(shot.moveKind)}</td><td class="hide-m"><div class="clamp2">${esc(shot.start)} → ${esc(shot.end)}</div></td><td class="hide-m col-sound">${flags ? `<div class="snd-flags">${flags}</div>` : ""}</td></tr>`;
+    return `<tr data-shot="${esc(shot.id)}" class="${arg === shot.id ? "sel" : ""}"><td><div class="mini${missing ? " thumb-missing" : ""}"${missing ? ` title="${esc(`Нет начального кадра · ${sf.missingPath}`)}"` : ""}>${sf.frame ? `<img src="${esc(mediaUrl(sf.frame))}" alt="">` : placeholderSVG(shot)}</div></td><td class="mono">${esc(shot.n)}</td><td><b>${esc(shot.title)}</b></td><td class="mono col-sec">${esc(num(shot.sec))} с</td><td class="col-scale">${esc(term(shot.scale) || "—")}</td><td class="hide-m col-move">${esc(term(shot.moveKind))}</td><td class="hide-m"><div class="clamp2">${esc(shot.start)} → ${esc(shot.end)}</div></td><td class="hide-m col-sound">${flags ? `<div class="snd-flags">${flags}</div>` : ""}</td></tr>`;
   }).join("");
   return `<div class="wrap" data-view="board">
-  <div class="head"><div><h2>分镜</h2><div class="sub">${C.shots.length} 镜 · ${num(C.total)} 秒${C.scenes.length ? ` · ${C.scenes.length} 场` : ""}</div></div>
-    <div class="actions"><div class="seg" role="group" aria-label="布局"><button type="button" data-layout="cards" aria-pressed="${S.layout === "cards"}">${icon("grid")} 卡片</button><button type="button" data-layout="list" aria-pressed="${S.layout === "list"}">${icon("list")} 列表</button></div>
-    ${editButton(E.docs["分镜.md"], "", "编辑原文", "btn ghost")}</div></div>
+  <div class="head"><div><h2>Раскадровка</h2><div class="sub">${shotsCount(C.shots.length)} · ${num(C.total)} с${C.scenes.length ? ` · ${scenesCount(C.scenes.length)}` : ""}</div></div>
+    <div class="actions"><div class="seg" role="group" aria-label="Вид"><button type="button" data-layout="cards" aria-pressed="${S.layout === "cards"}">${icon("grid")} Карточки</button><button type="button" data-layout="list" aria-pressed="${S.layout === "list"}">${icon("list")} Список</button></div>
+    ${editButton(E.docs["分镜.md"], "", "Править", "btn ghost")}</div></div>
   ${problemNotices(E)}
   ${E.board.note ? `<p class="board-note" id="boardNote" title="${esc(E.board.note)}">${esc(E.board.note)}</p>` : ""}
   ${blockingHTML((E.board.blocking || []).filter((block) => !sceneFilter || block.scene === sceneFilter))}
   <div class="metrics" id="boardMetrics">
-    ${metric("总时长", `${num(C.total)}<small> 秒</small>`, C.target != null ? `目标 ${C.target} 秒 · ${gapText(C.total, C.target)}` : "", null)}
-    ${metric("平均镜长", M.avg != null ? `${num(M.avg)}<small> 秒</small>` : "—", P?.target_avg_shot_seconds != null && M.avg != null ? `目标 ${num(P.target_avg_shot_seconds)} 秒 · ${gapText(M.avg, P.target_avg_shot_seconds)}` : "", null)}
-    ${metric("近景类", M.close != null ? pct(M.close) : "—", P?.close_shot_share_min != null ? `不少于 ${pct(P.close_shot_share_min)}` : "", P?.close_shot_share_min != null && M.close != null ? M.close >= P.close_shot_share_min : null)}
-    ${metric("没写景别", `${M.unsized}<small> 镜</small>`, M.unsized > 0 ? "不计入近景" : "", M.unsized === 0)}
+    ${metric("Длительность", `${num(C.total)}<small> с</small>`, C.target != null ? `Цель ${C.target} с · ${gapText(C.total, C.target)}` : "", null)}
+    ${metric("Средний кадр", M.avg != null ? `${num(M.avg)}<small> с</small>` : "—", P?.target_avg_shot_seconds != null && M.avg != null ? `Цель ${num(P.target_avg_shot_seconds)} с · ${gapText(M.avg, P.target_avg_shot_seconds)}` : "", null)}
+    ${metric("Крупные планы", M.close != null ? pct(M.close) : "—", P?.close_shot_share_min != null ? `Минимум ${pct(P.close_shot_share_min)}` : "", P?.close_shot_share_min != null && M.close != null ? M.close >= P.close_shot_share_min : null)}
+    ${metric("Без крупности", `${M.unsized}`, M.unsized > 0 ? "Вне крупных планов" : "", M.unsized === 0)}
   </div>
-  <section class="card strip-card"><div class="strip-head"><h3>节奏条</h3></div>${stripHTML(C, row, arg, sceneFilter || entityFilter ? keep : null)}</section>
-  <div class="board-tools"><div class="pills">${[null, ...C.scenes.map((scene) => scene.id)].map((id) => `<a class="pill ${sceneFilter === id && !entityFilter ? "on" : ""}" href="#/${esc(row.id)}/board${id ? `?scene=${esc(id)}` : ""}">${id ? `${esc(sceneShort(id))} ${esc(placeOf(C, id))}` : "全部"}</a>`).join("")}</div>
-    ${note ? `<span class="filter-note">筛选：${esc(note)} · ${list.length} 镜 <a class="pill" href="#/${esc(row.id)}/board">${icon("close")}清除</a></span>` : ""}</div>
-  ${list.length ? (S.layout === "cards" ? `<div class="shots">${cards}</div>` : `<div class="scroll-fade"><div class="card table-card" data-scroll-fade><table class="shot-table"><thead><tr><th></th><th>#</th><th>标题</th><th>时长</th><th>景别</th><th class="hide-m">运镜</th><th class="hide-m">起点 → 终点</th><th class="hide-m">声音</th></tr></thead><tbody>${rows}</tbody></table></div></div>`) : '<div class="empty"><p>没有符合筛选的镜头。</p></div>'}
+  <section class="card strip-card"><div class="strip-head"><h3>Ритм монтажа</h3></div>${stripHTML(C, row, arg, sceneFilter || entityFilter ? keep : null)}</section>
+  <div class="board-tools"><div class="pills">${[null, ...C.scenes.map((scene) => scene.id)].map((id) => `<a class="pill ${sceneFilter === id && !entityFilter ? "on" : ""}" href="#/${esc(row.id)}/board${id ? `?scene=${esc(id)}` : ""}">${id ? `${esc(sceneShort(id))} ${esc(placeOf(C, id))}` : "Все"}</a>`).join("")}</div>
+    ${note ? `<span class="filter-note">Фильтр · ${esc(note)} · ${shotsCount(list.length)} <a class="pill" href="#/${esc(row.id)}/board">${icon("close")}Сбросить</a></span>` : ""}</div>
+  ${list.length ? (S.layout === "cards" ? `<div class="shots">${cards}</div>` : `<div class="scroll-fade"><div class="card table-card" data-scroll-fade><table class="shot-table"><thead><tr><th></th><th>#</th><th>Название</th><th>Время</th><th>Крупность</th><th class="hide-m">Камера</th><th class="hide-m">Начало → Конец</th><th class="hide-m">Звук</th></tr></thead><tbody>${rows}</tbody></table></div></div>`) : '<div class="empty"><p>Нет кадров по этому фильтру.</p></div>'}
   <span hidden data-query="${esc(qs)}"></span>
   </div>`;
 }
@@ -1588,16 +1681,16 @@ function renderInspector(row, E, id) {
   const cut = C.cuts.find((item) => item.shot === shot.id || (Array.isArray(item.group_shots) && item.group_shots.includes(shot.id)));
   const qs = location.hash.includes("?") ? `?${location.hash.split("?")[1]}` : "";
   let refClass = shot.refState;
-  let refLabel = shot.refLabel;
-  if (sf.state === "bound_missing") { refClass = "missing"; refLabel = "起始帧文件缺失"; }
-  else if (sf.state === "bound_ok") { refClass = "bound"; refLabel = "已有起始帧"; }
+  let refLabel = term(shot.refLabel);
+  if (sf.state === "bound_missing") { refClass = "missing"; refLabel = "Нет начального кадра"; }
+  else if (sf.state === "bound_ok") { refClass = "bound"; refLabel = "Начальный кадр готов"; }
   const mediaCaption = clip
-    ? `<div class="muted small ins-media-note">${clip.cut.still ? `静帧 · ${esc(moveLabel(clip.cut))}` : "素材"} · ${esc(clip.cut.id)}</div>`
+    ? `<div class="muted small ins-media-note">${clip.cut.still ? `Стоп-кадр · ${esc(moveLabel(clip.cut))}` : "Клип"} · ${esc(clip.cut.id)}</div>`
     : sf.state === "bound_ok"
-      ? '<div class="muted small ins-media-note">已有起始帧</div>'
+      ? '<div class="muted small ins-media-note">Начальный кадр готов</div>'
       : sf.state === "bound_missing"
-        ? '<div class="small ins-media-note missing">起始帧文件缺失</div>'
-        : '<div class="muted small ins-media-note">文生视频</div>';
+        ? '<div class="small ins-media-note missing">Нет начального кадра</div>'
+        : '<div class="muted small ins-media-note">Видео по тексту</div>';
   const quickPrompt = prompt?.prompt
     ? { text: prompt.prompt, key: prompt.id }
     : shot.keyframe
@@ -1606,32 +1699,32 @@ function renderInspector(row, E, id) {
   host.hidden = false;
   document.body.classList.add("with-inspector");
   $("#scrim").hidden = !(typeof matchMedia === "function" && matchMedia("(max-width: 760px)").matches);
-  host.innerHTML = `<div class="ins-head"><button class="icon-btn" type="button" data-act="close-ins" aria-label="关闭">${icon("close")}</button><div><div class="id">${esc(shot.id)}</div><div class="t">${esc(shot.title)}</div></div>
-    <div class="nav"><button class="icon-btn" type="button" data-shot-nav="${esc(C.shots[index - 1]?.id || "")}" ${index ? "" : "disabled"} aria-label="上一镜">${icon("left")}</button><button class="icon-btn" type="button" data-shot-nav="${esc(C.shots[index + 1]?.id || "")}" ${index < C.shots.length - 1 ? "" : "disabled"} aria-label="下一镜">${icon("right")}</button></div></div>
+  host.innerHTML = `<div class="ins-head"><button class="icon-btn" type="button" data-act="close-ins" aria-label="Закрыть">${icon("close")}</button><div><div class="id">${esc(shot.id)}</div><div class="t">${esc(shot.title)}</div></div>
+    <div class="nav"><button class="icon-btn" type="button" data-shot-nav="${esc(C.shots[index - 1]?.id || "")}" ${index ? "" : "disabled"} aria-label="Предыдущий кадр">${icon("left")}</button><button class="icon-btn" type="button" data-shot-nav="${esc(C.shots[index + 1]?.id || "")}" ${index < C.shots.length - 1 ? "" : "disabled"} aria-label="Следующий кадр">${icon("right")}</button></div></div>
   <div class="ins-body">
     ${found.map((finding) => `<a class="refstate ${finding.sev === "must" ? "must" : "pending"}" href="#/${esc(row.id)}/review/${esc(finding.id)}"><span class="tag ${finding.sev}">${SEVERITY_LABEL[finding.sev]}</span><span><b>${esc(finding.title)}</b><br><span class="muted">${esc(finding.fix)}</span></span></a>`).join("")}
     <div class="ins-media">
-      <div>${clip?.cut.still ? `<div class="thumb"><img src="${esc(mediaUrl(clip.path))}" alt="${esc(shot.title)} 关键帧"></div>` : clip ? `<div class="thumb"><video src="${esc(mediaUrl(clip.path))}#t=${num(clip.cut.in)},${num(clip.cut.out)}" ${frame ? `poster="${esc(mediaUrl(frame))}"` : ""} controls playsinline preload="metadata"></video></div>` : thumb(C, shot, false)}
+      <div>${clip?.cut.still ? `<div class="thumb"><img src="${esc(mediaUrl(clip.path))}" alt="${esc(shot.title)} Ключевой кадр"></div>` : clip ? `<div class="thumb"><video src="${esc(mediaUrl(clip.path))}#t=${num(clip.cut.in)},${num(clip.cut.out)}" ${frame ? `poster="${esc(mediaUrl(frame))}"` : ""} controls playsinline preload="metadata"></video></div>` : thumb(C, shot, false)}
         ${mediaCaption}</div>
       <div class="facts">
-        <div class="fact"><div class="k">时长</div><div class="v">${esc(num(shot.sec))} 秒 · 第 ${fmt(startAt)} 起</div></div>
-        <div class="fact"><div class="k">场次</div><div class="v">${shot.scene ? `<a href="#/${esc(row.id)}/script/${esc(shot.scene)}">${esc(sceneShort(shot.scene))} ${esc(placeOf(C, shot.scene))}</a>` : "—"}</div></div>
-        <div class="fact"><div class="k">景别 / 机位</div><div class="v">${esc(shot.framing || "—")}</div></div>
-        <div class="fact"><div class="k">运镜</div><div class="v">${esc(shot.move || "—")}</div></div>
+        <div class="fact"><div class="k">Длительность</div><div class="v">${esc(num(shot.sec))} с · старт ${fmt(startAt)}</div></div>
+        <div class="fact"><div class="k">Сцена</div><div class="v">${shot.scene ? `<a href="#/${esc(row.id)}/script/${esc(shot.scene)}">${esc(sceneShort(shot.scene))} ${esc(placeOf(C, shot.scene))}</a>` : "—"}</div></div>
+        <div class="fact"><div class="k">Крупность / ракурс</div><div class="v">${esc(term(shot.framing) || "—")}</div></div>
+        <div class="fact"><div class="k">Камера</div><div class="v">${esc(term(shot.move) || "—")}</div></div>
       </div>
     </div>
-    <div class="ins-quick">${editButton(E.docs["分镜.md"], shot.id, "在分镜.md 里编辑这一镜", "btn sm")}${quickPrompt ? copyButton(quickPrompt.text, quickPrompt.key, "复制提示词") : ""}</div>
-    ${shot.purpose ? `<div class="ins-sec"><h4>目的</h4><p class="purpose">${esc(shot.purpose)}</p></div>` : ""}
-    ${(() => { const block = (E.board?.blocking || []).find((item) => item.scene === shot.scene); return block ? `<div class="ins-sec" id="insBlocking"><h4>场景站位</h4>${blockingRows(block)}</div>` : ""; })()}
-    <div class="ins-sec"><h4>动作</h4><div class="timeline3"><div><b>起点</b>${esc(shot.start || "—")}</div><div class="mid"><b>本镜动作</b>${esc(shot.action || "—")}</div><div><b>终点</b>${esc(shot.end || "—")}</div></div></div>
-    <div class="ins-sec"><h4>声音</h4><p>${esc(shot.sound || "—")}</p>${cut?.subs.length ? `<div>${cut.subs.map((sub) => `<span class="subline">「${esc(sub.text)}」</span>`).join("")}</div>` : ""}</div>
-    ${shot.screenText || cut?.texts.length ? `<div class="ins-sec"><h4>画面文字</h4>${shot.screenText ? `<p>${esc(shot.screenText)}</p>` : ""}${(cut?.texts || []).map((text) => `<div><span class="stxt">${esc(text.style)}｜${esc(text.items.join("｜"))}</span></div>`).join("")}</div>` : ""}
-    ${shot.basis.length ? `<div class="ins-sec"><h4>画面里有</h4><div class="pills">${shot.basis.map((entry) => `<a class="pill" href="#/${esc(row.id)}/settings/${encodeURIComponent(settingKey(entry.cat, entry.name))}" title="${esc(`控制：${entry.ctl}`)}">${icon(entry.cat === "人物" || entry.cat === "造型" ? "person" : entry.cat === "地点" ? "place" : "prop")}${esc(entry.name)}</a>`).join("")}</div></div>` : ""}
-    <div class="ins-sec"><h4>参考图</h4><div class="refstate ${refClass}">${icon(refClass === "bound" ? "check" : refClass === "pending" || refClass === "missing" ? "alert" : "text")}<div><b>${esc(refLabel)}</b>${sf.state === "bound_missing" && sf.missingPath ? `<div class="slot">缺失文件：<span class="mono">${esc(sf.missingPath)}</span></div>` : ""}${shot.refs.map((slot) => `<div class="slot">${slot.order}. ${esc(slot.name)}${slot.use ? ` · ${esc(slot.use)}` : ""} · <span class="mono">${esc(slot.path || slot.target)}</span></div>`).join("")}</div></div>
-      ${shot.imgs.length ? `<div class="pills">${shot.imgs.map((img) => `<a class="pill id" href="#/${esc(row.id)}/prompts/image?id=${esc(img.id)}" title="${esc(`${img.name} · 控制：${img.ctl}`)}">${esc(img.id)}</a>`).join("")}</div>` : ""}</div>
-    ${shot.keyframe ? `<div class="ins-sec"><h4>首帧提示词<span class="act">${copyButton(shot.keyframe, `kf-${shot.id}`)}</span></h4><div class="prompt clamp" data-act="expand">${esc(shot.keyframe)}</div></div>` : ""}
-    ${shot.closing_keyframe ? `<div class="ins-sec"><h4>尾帧提示词<span class="act">${copyButton(shot.closing_keyframe, `ckf-${shot.id}`)}</span></h4><div class="prompt clamp" data-act="expand">${esc(shot.closing_keyframe)}</div></div>` : ""}
-    ${prompt?.prompt ? `<div class="ins-sec"><h4>视频提示词${prompt.mode ? ` · ${esc(prompt.mode)}` : ""}<span class="act">${copyButton(prompt.prompt, prompt.id)}</span></h4><div class="prompt clamp" data-act="expand">${esc(prompt.prompt)}</div></div>` : ""}
+    <div class="ins-quick">${editButton(E.docs["分镜.md"], shot.id, "Править кадр", "btn sm")}${quickPrompt ? copyButton(quickPrompt.text, quickPrompt.key, "Копировать промпт") : ""}</div>
+    ${shot.purpose ? `<div class="ins-sec"><h4>Задача</h4><p class="purpose">${esc(shot.purpose)}</p></div>` : ""}
+    ${(() => { const block = (E.board?.blocking || []).find((item) => item.scene === shot.scene); return block ? `<div class="ins-sec" id="insBlocking"><h4>Мизансцена</h4>${blockingRows(block)}</div>` : ""; })()}
+    <div class="ins-sec"><h4>Действие</h4><div class="timeline3"><div><b>Начало</b>${esc(shot.start || "—")}</div><div class="mid"><b>В кадре</b>${esc(shot.action || "—")}</div><div><b>Конец</b>${esc(shot.end || "—")}</div></div></div>
+    <div class="ins-sec"><h4>Звук</h4><p>${esc(shot.sound || "—")}</p>${cut?.subs.length ? `<div>${cut.subs.map((sub) => `<span class="subline">«${esc(sub.text)}»</span>`).join("")}</div>` : ""}</div>
+    ${shot.screenText || cut?.texts.length ? `<div class="ins-sec"><h4>Текст в кадре</h4>${shot.screenText ? `<p>${esc(shot.screenText)}</p>` : ""}${(cut?.texts || []).map((text) => `<div><span class="stxt">${esc(term(text.style))} · ${esc(text.items.join(" · "))}</span></div>`).join("")}</div>` : ""}
+    ${shot.basis.length ? `<div class="ins-sec"><h4>В кадре</h4><div class="pills">${shot.basis.map((entry) => `<a class="pill" href="#/${esc(row.id)}/settings/${encodeURIComponent(settingKey(entry.cat, entry.name))}" title="${esc(`Задаёт · ${entry.ctl}`)}">${icon(entry.cat === "人物" || entry.cat === "造型" ? "person" : entry.cat === "地点" ? "place" : "prop")}${esc(entry.name)}</a>`).join("")}</div></div>` : ""}
+    <div class="ins-sec"><h4>Референсы</h4><div class="refstate ${refClass}">${icon(refClass === "bound" ? "check" : refClass === "pending" || refClass === "missing" ? "alert" : "text")}<div><b>${esc(refLabel)}</b>${sf.state === "bound_missing" && sf.missingPath ? `<div class="slot">Не найден файл · <span class="mono">${esc(sf.missingPath)}</span></div>` : ""}${shot.refs.map((slot) => `<div class="slot">${slot.order}. ${esc(term(slot.name))}${slot.use ? ` · ${esc(term(slot.use))}` : ""} · <span class="mono">${esc(slot.path || slot.target)}</span></div>`).join("")}</div></div>
+      ${shot.imgs.length ? `<div class="pills">${shot.imgs.map((img) => `<a class="pill id" href="#/${esc(row.id)}/prompts/image?id=${esc(img.id)}" title="${esc(`${img.name} · Задаёт · ${img.ctl}`)}">${esc(img.id)}</a>`).join("")}</div>` : ""}</div>
+    ${shot.keyframe ? `<div class="ins-sec"><h4>Промпт первого кадра<span class="act">${copyButton(shot.keyframe, `kf-${shot.id}`)}</span></h4><div class="prompt clamp" data-act="expand">${esc(shot.keyframe)}</div></div>` : ""}
+    ${shot.closing_keyframe ? `<div class="ins-sec"><h4>Промпт последнего кадра<span class="act">${copyButton(shot.closing_keyframe, `ckf-${shot.id}`)}</span></h4><div class="prompt clamp" data-act="expand">${esc(shot.closing_keyframe)}</div></div>` : ""}
+    ${prompt?.prompt ? `<div class="ins-sec"><h4>Промпт видео${prompt.mode ? ` · ${esc(term(prompt.mode))}` : ""}<span class="act">${copyButton(prompt.prompt, prompt.id)}</span></h4><div class="prompt clamp" data-act="expand">${esc(prompt.prompt)}</div></div>` : ""}
   </div>`;
   host.dataset.back = `#/${row.id}/board${qs}`;
 }
@@ -1667,7 +1760,7 @@ function entryLocks(item) {
 
 function viewSettings(row, E) {
   if (!row.has.settings) return missingView(row, "settings");
-  if (!E.settings) return rawFallback(E, E.docs["视觉设定.md"], "视觉设定");
+  if (!E.settings) return rawFallback(E, E.docs["视觉设定.md"], "Визуальные настройки");
   const C = context(E);
   const settings = E.settings;
   const card = (item) => {
@@ -1678,31 +1771,31 @@ function viewSettings(row, E) {
     const rest = Object.entries(item.fields).filter(([key]) => key !== "外观特征");
     const key = settingKey(item.cat, item.name);
     return `<article class="card asset" id="a-${esc(key)}" data-entry="${esc(item.name)}" data-cat="${esc(item.cat)}">
-      <div class="asset-h"><span class="tile">${item.cat === "人物" ? esc(item.name[0]) : icon(item.cat === "地点" ? "place" : item.cat === "造型" ? "person" : "prop")}</span><div><div class="nm">${esc(item.name)}</div><div class="cat">${esc(item.cat)}${item.designators.length ? ` · 提示词名称 <span class="mono">${esc(item.designators.join("、"))}</span>` : ""}</div></div></div>
-      ${item.overlay ? '<span class="overlay-note">后期叠加</span>' : ""}
+      <div class="asset-h"><span class="tile">${item.cat === "人物" ? esc(item.name[0]) : icon(item.cat === "地点" ? "place" : item.cat === "造型" ? "person" : "prop")}</span><div><div class="nm">${esc(item.name)}</div><div class="cat">${esc(term(item.cat))}${item.designators.length ? ` · Имя в промпте <span class="mono">${esc(item.designators.join(", "))}</span>` : ""}</div></div></div>
+      ${item.overlay ? '<span class="overlay-note">Наложение при монтаже</span>' : ""}
       ${item.desc.map((line) => `<p class="desc">${esc(line)}</p>`).join("")}
-      ${anchor ? `<div class="anchor"><b>外观特征</b>${esc(anchor)}</div>` : ""}
-      ${rest.map(([k, value]) => `<div class="field"><span class="muted">${esc(k)}：</span>${esc(value)}</div>`).join("")}
-      ${itemLocks.map((lock) => `<div class="lock"><div class="ln">${icon("lock")}连戏锁《${esc(lock.name)}》</div><span class="surface">${esc(lock.surface)}</span><div class="muted small">${lockReach(C, lock)}</div></div>`).join("")}
-      ${C.shots.length ? `<div class="presence"><div class="pk"><span>出现在 ${seen.size} 镜</span>${seen.size ? `<a href="#/${esc(row.id)}/board?entity=${encodeURIComponent(key)}">在分镜里筛出 ${icon("right")}</a>` : ""}</div>
+      ${anchor ? `<div class="anchor"><b>Внешние признаки</b>${esc(anchor)}</div>` : ""}
+      ${rest.map(([k, value]) => `<div class="field"><span class="muted">${esc(term(k))} · </span>${esc(value)}</div>`).join("")}
+      ${itemLocks.map((lock) => `<div class="lock"><div class="ln">${icon("lock")}Постоянный признак «${esc(lock.name)}»</div><span class="surface">${esc(lock.surface)}</span><div class="muted small">${lockReach(C, lock)}</div></div>`).join("")}
+      ${C.shots.length ? `<div class="presence"><div class="pk"><span>${shotsCount(seen.size)}</span>${seen.size ? `<a href="#/${esc(row.id)}/board?entity=${encodeURIComponent(key)}">К кадрам ${icon("right")}</a>` : ""}</div>
         <div class="pstrip" aria-hidden="true">${C.shots.map((shot) => `<i data-css="flex-grow:${Math.max(0.2, shot.sec)}" class="${seen.has(shot.id) ? (locked.has(shot.id) || locked.has("全集") ? "lk" : "on") : ""}" title="${esc(shot.n)}"></i>`).join("")}</div></div>` : ""}
     </article>`;
   };
   return `<div class="wrap" data-view="settings">
-    <div class="head"><div><h2>视觉设定</h2><div class="sub">${esc(settings.form)}</div></div><div class="actions">${editButton(E.docs["视觉设定.md"], "", "编辑原文", "btn ghost")}</div></div>
+    <div class="head"><div><h2>Визуальные настройки</h2><div class="sub">${esc(term(settings.form))}</div></div><div class="actions">${editButton(E.docs["视觉设定.md"], "", "Править", "btn ghost")}</div></div>
     ${problemNotices(E)}
-    ${settings.era.period || settings.era.facets.length ? `<section class="era"><div class="era-l"><div class="eyebrow">时代背景</div><div class="p">${esc(settings.era.period)}</div></div>
-      <div class="era-r">${settings.era.facets.map((facet) => `<div><div class="k">${esc(facet.k)}</div><div class="v">${esc(facet.v)}</div></div>`).join("")}</div></section>` : ""}
+    ${settings.era.period || settings.era.facets.length ? `<section class="era"><div class="era-l"><div class="eyebrow">Эпоха</div><div class="p">${esc(settings.era.period)}</div></div>
+      <div class="era-r">${settings.era.facets.map((facet) => `<div><div class="k">${esc(term(facet.k))}</div><div class="v">${esc(facet.v)}</div></div>`).join("")}</div></section>` : ""}
     ${["人物", "造型", "地点", "道具"].map((category) => { const items = settings.items.filter((item) => item.cat === category); if (!items.length) return "";
-      return `<div class="section-t"><h3>${category}</h3><span class="n">${items.length}</span></div><div class="assets">${items.map(card).join("")}</div>`; }).join("")}
+      return `<div class="section-t"><h3>${term(category)}</h3><span class="n">${items.length}</span></div><div class="assets">${items.map(card).join("")}</div>`; }).join("")}
   </div>`;
 }
 
 /** How far a continuity lock reaches, in the words its scope was written in. */
 function lockReach(C, lock) {
-  if (lock.shots.includes("全集")) return `锁定全集 ${C.shots.length} 镜`;
-  if (lock.scope === "入画") return C.shots.length ? `入画 · 锁定 ${lock.shots.length} 镜` : "入画 · 分镜写完后在出场镜头生效";
-  return `锁定 ${lock.shots.length} 镜`;
+  if (lock.shots.includes("全集")) return `Во всей серии · ${shotsCount(C.shots.length)}`;
+  if (lock.scope === "入画") return C.shots.length ? `При появлении · ${shotsCount(lock.shots.length)}` : "При появлении в кадре после создания раскадровки";
+  return `Закреплено · ${shotsCount(lock.shots.length)}`;
 }
 
 /* ================================================================ prompts */
@@ -1719,10 +1812,10 @@ function videoCopyUnits(row, E) {
     if (group && placed.has(group.id)) continue;
     if (group) {
       placed.add(group.id);
-      units.push({ key: group.id, id: group.id, title: group.title, meta: [`${num(group.sec)} 秒 · 多镜 ${group.members.length} 镜`, `成员 ${group.members.map((member) => esc(shortId(member))).join("、")}`], text: group.prompt });
+      units.push({ key: group.id, id: group.id, title: group.title, meta: [`${num(group.sec)} с · ${shotsCount(group.members.length)}`, `В группе ${group.members.map((member) => esc(shortId(member))).join(", ")}`], text: group.prompt });
       continue;
     }
-    units.push({ key: prompt.id, id: prompt.id, title: prompt.title, meta: [`${num(prompt.sec)} 秒${prompt.mode ? ` · ${esc(prompt.mode)}` : ""}`, prompt.shot ? `分镜 <a href="#/${esc(row.id)}/board/${esc(prompt.shot)}">${esc(sceneShort(prompt.shot))}</a>` : ""], text: prompt.prompt });
+    units.push({ key: prompt.id, id: prompt.id, title: prompt.title, meta: [`${num(prompt.sec)} с${prompt.mode ? ` · ${esc(term(prompt.mode))}` : ""}`, prompt.shot ? `Кадр <a href="#/${esc(row.id)}/board/${esc(prompt.shot)}">${esc(sceneShort(prompt.shot))}</a>` : ""], text: prompt.prompt });
   }
   return units;
 }
@@ -1731,10 +1824,10 @@ function keyframeCopyUnits(shots) {
   const units = [];
   for (const shot of shots || []) {
     if (shot.keyframe) {
-      units.push({ key: `kf-${shot.id}`, id: shot.id, title: shot.title, meta: [`${esc(shot.scale || "未写景别")} · ${num(shot.sec)} 秒`, "首帧"], text: shot.keyframe });
+      units.push({ key: `kf-${shot.id}`, id: shot.id, title: shot.title, meta: [`${esc(term(shot.scale) || "Крупность не указана")} · ${num(shot.sec)} с`, "Первый кадр"], text: shot.keyframe });
     }
     if (shot.closing_keyframe) {
-      units.push({ key: `ckf-${shot.id}`, id: `${shot.id}-closing`, title: shot.title, meta: [`${esc(shot.scale || "未写景别")} · ${num(shot.sec)} 秒`, "尾帧"], text: shot.closing_keyframe });
+      units.push({ key: `ckf-${shot.id}`, id: `${shot.id}-closing`, title: shot.title, meta: [`${esc(term(shot.scale) || "Крупность не указана")} · ${num(shot.sec)} с`, "Последний кадр"], text: shot.closing_keyframe });
     }
   }
   return units;
@@ -1743,15 +1836,15 @@ function keyframeCopyUnits(shots) {
 function musicCopyUnits(E) {
   return (E.musicPrompts || []).map((music) => {
     const meta = [
-      music.sec ? `${esc(num(music.sec))} 秒` : "",
-      music.range ? `区间：${esc(music.range)}` : "",
-      music.use ? `用途：${esc(music.use)}` : "",
-      music.mood ? `${music.instruments ? "情绪" : "情绪与乐器"}：${esc(music.mood)}` : "",
-      music.style ? `风格：${esc(music.style)}` : "",
-      music.instruments ? `乐器：${esc(music.instruments)}` : "",
-      music.tempo ? `节奏：${esc(music.tempo)}` : "",
-      music.avoid ? `禁用：${esc(music.avoid)}` : "",
-      music.notes ? `备注：${esc(music.notes)}` : "",
+      music.sec ? `${esc(num(music.sec))} с` : "",
+      music.range ? `Интервал · ${esc(music.range)}` : "",
+      music.use ? `Назначение · ${esc(music.use)}` : "",
+      music.mood ? `${music.instruments ? "Настроение" : "Настроение и инструменты"} · ${esc(music.mood)}` : "",
+      music.style ? `Стиль · ${esc(music.style)}` : "",
+      music.instruments ? `Инструменты · ${esc(music.instruments)}` : "",
+      music.tempo ? `Ритм · ${esc(music.tempo)}` : "",
+      music.avoid ? `Исключить · ${esc(music.avoid)}` : "",
+      music.notes ? `Заметки · ${esc(music.notes)}` : "",
     ].filter(Boolean);
     return { key: music.id, id: music.id, title: music.title, meta, text: music.prompt };
   });
@@ -1761,7 +1854,7 @@ function renderPromptCard(item, open) {
   const hasText = Boolean(item.text);
   return `<article class="card pcard ${S.copied.has(item.key) ? "copied" : ""}" id="p-${esc(item.id)}" data-key="${esc(item.key)}" data-prompt-id="${esc(item.id)}">
     <div><div class="pid">${esc(item.id)}</div><div class="pt">${esc(item.title)}</div><div class="pm">${item.meta.filter(Boolean).map((line) => `<span>${line}</span>`).join("")}</div></div>
-    ${hasText ? `<div class="ptext ${open === item.id ? "" : "clamp"}" data-act="expand">${esc(item.text)}</div>` : '<div class="ptext muted">尚未编写可复制提示词</div>'}
+    ${hasText ? `<div class="ptext ${open === item.id ? "" : "clamp"}" data-act="expand">${esc(item.text)}</div>` : '<div class="ptext muted">Текст промпта пока не готов</div>'}
     <div class="pact">${hasText ? copyButton(item.text, item.key) : ""}</div></article>`;
 }
 
@@ -1771,7 +1864,7 @@ function viewPrompts(row, E, arg, q) {
   const sets = {
     video: videoCopyUnits(row, E),
     keyframe: keyframeCopyUnits(C.shots),
-    image: (E.imagePrompts || []).map((prompt) => ({ key: prompt.id, id: prompt.id, title: prompt.title, meta: [esc(prompt.use), `被 ${C.shots.filter((shot) => shot.imgs.some((img) => img.id === prompt.id)).length} 镜引用`], text: prompt.prompt })),
+    image: (E.imagePrompts || []).map((prompt) => ({ key: prompt.id, id: prompt.id, title: prompt.title, meta: [esc(term(prompt.use)), `В кадрах · ${C.shots.filter((shot) => shot.imgs.some((img) => img.id === prompt.id)).length}`], text: prompt.prompt })),
   };
   const musicAll = musicCopyUnits(E);
   const tab = ["video", "keyframe", "image"].includes(arg) ? arg : (sets.video.length || musicAll.length) ? "video" : sets.keyframe.length ? "keyframe" : "image";
@@ -1780,22 +1873,22 @@ function viewPrompts(row, E, arg, q) {
   const copyable = [...list, ...musicUnits.filter((item) => item.text)];
   const done = copyable.filter((item) => S.copied.has(item.key)).length;
   const nextItem = copyable.find((item) => !S.copied.has(item.key));
-  const nextLabel = nextItem ? nextItem.id.replace(/^(MOTION|SHOT|IMG|GROUP)-(EP\d+-)?/, "").replace(/^MUSIC-(EP\d+-)?/, "配乐 ") : "";
+  const nextLabel = nextItem ? nextItem.id.replace(/^(MOTION|SHOT|IMG|GROUP)-(EP\d+-)?/, "").replace(/^MUSIC-(EP\d+-)?/, "Музыка ") : "";
   const open = q.get("id");
   const docFor = { video: E.docs["视频提示词.md"], keyframe: E.docs["分镜.md"], image: E.docs["图片提示词.md"] }[tab];
   const unreadable = { video: row.has.vidp && !E.videoPrompts && !musicAll.length, image: row.has.imgp && !E.imagePrompts, keyframe: row.has.board && !E.board }[tab];
-  const videoTabLabel = musicAll.length ? `视频 ${sets.video.length} · 配乐 ${musicAll.length}` : `视频 ${sets.video.length}`;
+  const videoTabLabel = musicAll.length ? `Видео ${sets.video.length} · Музыка ${musicAll.length}` : `Видео ${sets.video.length}`;
   const hasItems = list.length > 0 || musicUnits.length > 0;
   return `<div class="wrap" data-view="prompts">
-    <div class="head"><div><h2>提示词</h2></div>
-      <div class="actions"><div class="seg" role="tablist">${[["video", videoTabLabel], ["keyframe", `关键帧 ${sets.keyframe.length}`], ["image", `图片 ${sets.image.length}`]].map(([key, label]) => `<a role="tab" href="#/${esc(row.id)}/prompts/${key}" ${tab === key ? 'aria-current="page"' : ""}>${label}</a>`).join("")}</div>${editButton(docFor, "", "编辑原文", "btn ghost")}</div></div>
+    <div class="head"><div><h2>Промпты</h2></div>
+      <div class="actions"><div class="seg" role="tablist">${[["video", videoTabLabel], ["keyframe", `Ключевые кадры ${sets.keyframe.length}`], ["image", `Изображения ${sets.image.length}`]].map(([key, label]) => `<a role="tab" href="#/${esc(row.id)}/prompts/${key}" ${tab === key ? 'aria-current="page"' : ""}>${label}</a>`).join("")}</div>${editButton(docFor, "", "Править", "btn ghost")}</div></div>
     ${problemNotices(E)}
-    ${unreadable ? `<div data-raw="${esc(docFor)}"><div class="loading">正在读取原文…</div></div>` : hasItems ? `${copyable.length ? `<div class="card copybar"><span class="bar"><i data-css="width:${(done / copyable.length) * 100}%"></i></span><span class="muted" id="copyProgress">${done} / ${copyable.length}</span>
-      ${nextItem ? `<button class="btn sm primary" type="button" data-copy="${esc(nextItem.text)}" data-key="${esc(nextItem.key)}" data-next="1">${icon("copy")}复制下一条 · <span class="mono">${esc(nextLabel)}</span></button>` : `<span class="status ok">${icon("check")}全部复制过</span>`}
-      <button class="btn sm ghost" type="button" data-act="clear-copied" data-tab="${tab}">清除标记</button></div>` : ""}
+    ${unreadable ? `<div data-raw="${esc(docFor)}"><div class="loading">Загрузка текста…</div></div>` : hasItems ? `${copyable.length ? `<div class="card copybar"><span class="bar"><i data-css="width:${(done / copyable.length) * 100}%"></i></span><span class="muted" id="copyProgress">${done} / ${copyable.length}</span>
+      ${nextItem ? `<button class="btn sm primary" type="button" data-copy="${esc(nextItem.text)}" data-key="${esc(nextItem.key)}" data-next="1">${icon("copy")}Следующий · <span class="mono">${esc(nextLabel)}</span></button>` : `<span class="status ok">${icon("check")}Всё скопировано</span>`}
+      <button class="btn sm ghost" type="button" data-act="clear-copied" data-tab="${tab}">Сбросить метки</button></div>` : ""}
     ${list.length ? `<div class="plist">${list.map((item) => renderPromptCard(item, open)).join("")}</div>` : ""}
-    ${musicUnits.length ? `<div class="section-t" id="musicPromptsSection"><h3>成片配乐</h3><span class="n">${musicUnits.length} 条</span></div><div class="plist" data-prompt-group="music">${musicUnits.map((item) => renderPromptCard(item, open)).join("")}</div>` : ""}`
-      : `<div class="empty"><h3>${tab === "keyframe" ? "暂无关键帧提示词" : "暂无提示词"}</h3></div>`}
+    ${musicUnits.length ? `<div class="section-t" id="musicPromptsSection"><h3>Музыка серии</h3><span class="n">${musicUnits.length}</span></div><div class="plist" data-prompt-group="music">${musicUnits.map((item) => renderPromptCard(item, open)).join("")}</div>` : ""}`
+      : `<div class="empty"><h3>${tab === "keyframe" ? "Пока нет промптов ключевых кадров" : "Пока нет промптов"}</h3></div>`}
   </div>`;
 }
 
@@ -1821,9 +1914,9 @@ function viewFilm(row, E, arg, q) {
   const C = context(E);
   const CL = E.cutlist;
   const clipsTab = arg === "clips";
-  const header = `<div class="head"><div><h2>剪辑与成片</h2><div class="sub">${CL ? `${C.cuts.length} 段 · ${fmt(C.cutTotal)}` : "暂无剪辑单"}</div></div>
-      <div class="actions"><div class="seg"><a href="#/${esc(row.id)}/film" ${clipsTab ? "" : 'aria-current="page"'}>成片</a><a href="#/${esc(row.id)}/film/clips" ${clipsTab ? 'aria-current="page"' : ""}>逐镜素材</a></div>${editButton(E.docs["剪辑单.md"], "", "编辑剪辑单", "btn ghost")}</div></div>`;
-  if (row.has.cut && !CL) return `<div class="wrap" data-view="film">${header}${problemNotices(E)}<div data-raw="${esc(E.docs["剪辑单.md"])}"><div class="loading">正在读取原文…</div></div></div>`;
+  const header = `<div class="head"><div><h2>Монтаж и видео</h2><div class="sub">${CL ? `${amount(C.cuts.length, "фрагмент", "фрагмента", "фрагментов")} · ${fmt(C.cutTotal)}` : "Монтажного листа пока нет"}</div></div>
+      <div class="actions"><div class="seg"><a href="#/${esc(row.id)}/film" ${clipsTab ? "" : 'aria-current="page"'}>Видео</a><a href="#/${esc(row.id)}/film/clips" ${clipsTab ? 'aria-current="page"' : ""}>По кадрам</a></div>${editButton(E.docs["剪辑单.md"], "", "Править монтаж", "btn ghost")}</div></div>`;
+  if (row.has.cut && !CL) return `<div class="wrap" data-view="film">${header}${problemNotices(E)}<div data-raw="${esc(E.docs["剪辑单.md"])}"><div class="loading">Загрузка текста…</div></div></div>`;
   if (clipsTab) return `<div class="wrap" data-view="film">${header}${problemNotices(E)}${clipsView(C, row)}</div>`;
   const total = C.cutTotal || 1;
   const X = (t) => `${(t / total) * 100}%`;
@@ -1832,34 +1925,34 @@ function viewFilm(row, E, arg, q) {
   const kindOf = (text) => { for (const scene of C.scenes) for (const block of scene.blocks) if (block.k === "line" && squash(block.text) === squash(text)) return block.tag === "VO" ? "vo" : ""; return ""; };
   const timeline = CL ? `<div class="tl-inner" id="tl">
     <div class="tl-row"><span></span><div class="tl-ruler">${ticks.join("")}</div></div>
-    <div class="tl-row"><span class="tl-lab">画面</span><div class="tl-track">${C.cuts.map((cut, i) => `<button class="tl-cut ${i % 2 ? "b" : ""}${cut.still ? " still" : ""}" type="button" data-cut="${esc(cut.id)}" data-css="left:${X(cut.at)};width:calc(${X(cut.sec)} - 2px)" data-tip-b="${esc(cut.n)}" data-tip="${esc(`${cut.title} · ${num(cut.sec)}s${cut.still ? ` · 静帧 ${moveLabel(cut)}` : ""}`)}">${esc(cut.n.slice(-2))}</button>`).join("")}</div></div>
-    <div class="tl-row"><span class="tl-lab">字幕</span><div class="tl-track">${C.cuts.flatMap((cut) => cut.subs.map((sub) => { const s = sub.s ?? 0; const e = sub.e ?? cut.sec; return `<span class="tl-sub ${kindOf(sub.text)}" data-css="left:${X(cut.at + s)};width:${X(Math.max(0.1, e - s))}" data-tip="${esc(sub.text)}">${esc(sub.text)}</span>`; })).join("")}</div></div>
-    <div class="tl-row"><span class="tl-lab">画面文字</span><div class="tl-track">${C.cuts.flatMap((cut) => cut.texts.map((text) => `<span class="tl-txt" data-css="left:${X(cut.at + text.s)};width:${X(Math.max(0.1, text.e - text.s))}" data-tip-b="${esc(text.style)}" data-tip="${esc(text.items.join(" ｜ "))}">${esc(text.style)}</span>`)).join("")}</div></div>
-    <div class="tl-row"><span class="tl-lab">音效</span><div class="tl-track">${C.cuts.flatMap((cut) => cut.sfx.map((sfx) => { const name = sfx.path.split("/").at(-1); return `<span class="tl-sfx" data-css="left:${X(cut.at + sfx.s)}" data-tip="${esc(`${name} · ${num(sfx.gain)} dB`)}"></span><span class="sfx-l" data-css="left:calc(${X(cut.at + sfx.s)} + 10px)">${esc(name.replace(/\.\w+$/, ""))}</span>`; })).join("")}</div></div>
-    ${C.cuts.some((cut) => cut.voices.length) ? `<div class="tl-row"><span class="tl-lab">配音</span><div class="tl-track">${C.cuts.flatMap((cut) => cut.voices.map((voice) => { const name = voice.path.split("/").at(-1); return `<span class="tl-sfx tl-voice" data-css="left:${X(cut.at + voice.s)}" data-tip="${esc(`${name}${voice.gain ? ` · ${num(voice.gain)} dB` : ""}`)}"></span><span class="sfx-l" data-css="left:calc(${X(cut.at + voice.s)} + 10px)">${esc(name.replace(/\.\w+$/, ""))}</span>`; })).join("")}</div></div>` : ""}
-    <div class="tl-head" id="playhead" data-css="left:64px"></div><div class="tl-hit" id="tlhit" aria-label="点击跳转"></div></div>` : "";
-  const rows = C.cuts.map((cut) => `<tr data-cut="${esc(cut.id)}" id="r-${esc(cut.id)}"><td class="mono">${esc(cut.n)}</td><td><b>${esc(cut.title)}</b><div class="muted small">${cut.still ? `<span class="pill">静帧 · ${esc(moveLabel(cut))}</span> ` : ""}${C.shot[cut.shot] ? `<a href="#/${esc(row.id)}/board/${esc(cut.shot)}">镜 ${esc(sceneShort(cut.shot))}</a> · ` : ""}<span class="mono">${fmt(cut.at)}</span></div></td>
-    <td class="mono hide-m">${cut.in.toFixed(2)}–${cut.out.toFixed(2)}</td><td class="mono">${esc(num(cut.sec))}s</td>
-    <td>${cut.subs.map((sub) => `<span class="subline">${highlight(sub.text, sub.keys)}</span>`).join("") || '<span class="muted">—</span>'}${cut.texts.map((text) => `<div><span class="stxt">${esc(text.style)}｜${esc(text.items.join("｜"))}</span></div>`).join("")}</td>
-    <td class="hide-m">${cut.bed?.path ? `<span class="pill id">环境声 · ${esc(cut.bed.path.split("/").at(-1))}</span>` : ""}${cut.voices.map((voice) => `<span class="pill id">${icon("voice")}${esc(voice.path.split("/").at(-1))}</span>`).join("")}${cut.sfx.map((sfx) => `<span class="pill id">${icon("sfx")}${esc(sfx.path.split("/").at(-1))}</span>`).join("")}</td></tr>`).join("");
+    <div class="tl-row"><span class="tl-lab">Видео</span><div class="tl-track">${C.cuts.map((cut, i) => `<button class="tl-cut ${i % 2 ? "b" : ""}${cut.still ? " still" : ""}" type="button" data-cut="${esc(cut.id)}" data-css="left:${X(cut.at)};width:calc(${X(cut.sec)} - 2px)" data-tip-b="${esc(cut.n)}" data-tip="${esc(`${cut.title} · ${num(cut.sec)} с${cut.still ? ` · Стоп-кадр ${moveLabel(cut)}` : ""}`)}">${esc(cut.n.slice(-2))}</button>`).join("")}</div></div>
+    <div class="tl-row"><span class="tl-lab">Субтитры</span><div class="tl-track">${C.cuts.flatMap((cut) => cut.subs.map((sub) => { const s = sub.s ?? 0; const e = sub.e ?? cut.sec; return `<span class="tl-sub ${kindOf(sub.text)}" data-css="left:${X(cut.at + s)};width:${X(Math.max(0.1, e - s))}" data-tip="${esc(sub.text)}">${esc(sub.text)}</span>`; })).join("")}</div></div>
+    <div class="tl-row"><span class="tl-lab">Текст</span><div class="tl-track">${C.cuts.flatMap((cut) => cut.texts.map((text) => `<span class="tl-txt" data-css="left:${X(cut.at + text.s)};width:${X(Math.max(0.1, text.e - text.s))}" data-tip-b="${esc(term(text.style))}" data-tip="${esc(text.items.join("  ·  "))}">${esc(term(text.style))}</span>`)).join("")}</div></div>
+    <div class="tl-row"><span class="tl-lab">Звуки</span><div class="tl-track">${C.cuts.flatMap((cut) => cut.sfx.map((sfx) => { const name = sfx.path.split("/").at(-1); return `<span class="tl-sfx" data-css="left:${X(cut.at + sfx.s)}" data-tip="${esc(`${name} · ${num(sfx.gain)} dB`)}"></span><span class="sfx-l" data-css="left:calc(${X(cut.at + sfx.s)} + 10px)">${esc(name.replace(/\.\w+$/, ""))}</span>`; })).join("")}</div></div>
+    ${C.cuts.some((cut) => cut.voices.length) ? `<div class="tl-row"><span class="tl-lab">Голос</span><div class="tl-track">${C.cuts.flatMap((cut) => cut.voices.map((voice) => { const name = voice.path.split("/").at(-1); return `<span class="tl-sfx tl-voice" data-css="left:${X(cut.at + voice.s)}" data-tip="${esc(`${name}${voice.gain ? ` · ${num(voice.gain)} dB` : ""}`)}"></span><span class="sfx-l" data-css="left:calc(${X(cut.at + voice.s)} + 10px)">${esc(name.replace(/\.\w+$/, ""))}</span>`; })).join("")}</div></div>` : ""}
+    <div class="tl-head" id="playhead" data-css="left:64px"></div><div class="tl-hit" id="tlhit" aria-label="Перейти к моменту"></div></div>` : "";
+  const rows = C.cuts.map((cut) => `<tr data-cut="${esc(cut.id)}" id="r-${esc(cut.id)}"><td class="mono">${esc(cut.n)}</td><td><b>${esc(cut.title)}</b><div class="muted small">${cut.still ? `<span class="pill">Стоп-кадр · ${esc(moveLabel(cut))}</span> ` : ""}${C.shot[cut.shot] ? `<a href="#/${esc(row.id)}/board/${esc(cut.shot)}">Кадр ${esc(sceneShort(cut.shot))}</a> · ` : ""}<span class="mono">${fmt(cut.at)}</span></div></td>
+    <td class="mono hide-m">${cut.in.toFixed(2)}–${cut.out.toFixed(2)}</td><td class="mono">${esc(num(cut.sec))} с</td>
+    <td>${cut.subs.map((sub) => `<span class="subline">${highlight(sub.text, sub.keys)}</span>`).join("") || '<span class="muted">—</span>'}${cut.texts.map((text) => `<div><span class="stxt">${esc(text.style)} · ${esc(text.items.join(" · "))}</span></div>`).join("")}</td>
+    <td class="hide-m">${cut.bed?.path ? `<span class="pill id">Фон · ${esc(cut.bed.path.split("/").at(-1))}</span>` : ""}${cut.voices.map((voice) => `<span class="pill id">${icon("voice")}${esc(voice.path.split("/").at(-1))}</span>`).join("")}${cut.sfx.map((sfx) => `<span class="pill id">${icon("sfx")}${esc(sfx.path.split("/").at(-1))}</span>`).join("")}</td></tr>`).join("");
   const film = E.media.film;
-  const ask = CL ? `请按 ${row.id} 的剪辑单.md 渲染成片。` : "";
+  const ask = CL ? `Собери видео серии ${row.id} по монтажному листу.` : "";
   return `<div class="wrap" data-view="film">${header}${problemNotices(E)}<div class="film">
-      <div class="player"><div class="frame">${film ? `<video id="film" src="${esc(mediaUrl(film))}" controls playsinline preload="metadata"></video>` : `<span class="ph-note">暂无成片</span>`}</div>
+      <div class="player"><div class="frame">${film ? `<video id="film" src="${esc(mediaUrl(film))}" controls playsinline preload="metadata"></video>` : `<span class="ph-note">Видео пока нет</span>`}</div>
         ${CL ? `<div class="now"><span id="nowCut">${C.cuts[0] ? `CUT ${esc(C.cuts[0].n)} · ${esc(C.cuts[0].title)}` : ""}</span><span id="nowTime">0:00 / ${fmt(C.cutTotal)}</span></div>` : ""}
-        ${film ? "" : askButton(ask, false, "复制渲染请求")}</div>
+        ${film ? "" : askButton(ask, false, "Запрос на рендер")}</div>
       <div>
-        ${CL ? `<div class="deliv">${[CL.target != null ? `目标 ${num(CL.target)} 秒` : "", CL.frame ? `${S.series.format.aspect_ratio ? `${S.series.format.aspect_ratio} · ` : ""}${CL.frame.join("×")}${CL.fps ? ` · ${num(CL.fps)}fps` : ""}` : "", CL.lufs != null ? `响度 ${num(CL.lufs)} LUFS` : "", CL.burn ? "硬字幕" : "不烧字幕", CL.grain != null ? `颗粒 ${num(CL.grain)}` : "", CL.shot_match ? "接镜匹配" : ""].filter(Boolean).map((item) => `<span class="pill">${esc(item)}</span>`).join("")}</div>
+        ${CL ? `<div class="deliv">${[CL.target != null ? `Цель ${num(CL.target)} с` : "", CL.frame ? `${S.series.format.aspect_ratio ? `${S.series.format.aspect_ratio} · ` : ""}${CL.frame.join("×")}${CL.fps ? ` · ${num(CL.fps)} кадр/с` : ""}` : "", CL.lufs != null ? `Громкость ${num(CL.lufs)} LUFS` : "", CL.burn ? "Вшитые субтитры" : "Отдельные субтитры", CL.grain != null ? `Зерно ${num(CL.grain)}` : "", CL.shot_match ? "Согласование кадров" : ""].filter(Boolean).map((item) => `<span class="pill">${esc(item)}</span>`).join("")}</div>
         <section class="card tl">${timeline}</section>
-        <div class="scroll-fade"><div class="card table-card" data-scroll-fade><table class="cuts"><thead><tr><th>段</th><th>镜头</th><th class="hide-m">入–出</th><th>时长</th><th>字幕与画面文字</th><th class="hide-m">配音与音效</th></tr></thead><tbody>${rows}</tbody></table></div></div>
-        ${CL.unused.length ? `<p class="muted small">未采用：${esc(CL.unused.join("；"))}</p>` : ""}` : '<div class="empty"><p>暂无剪辑单</p></div>'}
+        <div class="scroll-fade"><div class="card table-card" data-scroll-fade><table class="cuts"><thead><tr><th>№</th><th>Кадр</th><th class="hide-m">Вход–выход</th><th>Время</th><th>Субтитры и текст в кадре</th><th class="hide-m">Голос и звуки</th></tr></thead><tbody>${rows}</tbody></table></div></div>
+        ${CL.unused.length ? `<p class="muted small">Не вошли · ${esc(CL.unused.join(", "))}</p>` : ""}` : '<div class="empty"><p>Нет монтажного листа</p></div>'}
       </div></div></div>`;
 }
 
 function clipsView(C, row) {
-  if (!C.shots.length) return '<div class="empty"><p>暂无分镜</p></div>';
+  if (!C.shots.length) return '<div class="empty"><p>Нет раскадровки</p></div>';
   return `<div class="clips">${C.shots.map((shot) => { const clip = C.clipByShot[shot.id];
-    return `<a class="cliptile" href="#/${esc(row.id)}/board/${esc(shot.id)}" data-shot-tile="${esc(shot.id)}" data-has-clip="${clip ? 1 : 0}">${clip ? `<div class="thumb">${clip.cut.still ? `<img src="${esc(mediaUrl(clip.path))}" alt="${esc(shot.title)} 关键帧" loading="lazy">` : `<video src="${esc(mediaUrl(clip.path))}#t=${num(clip.cut.in)}" preload="metadata" muted playsinline></video>`}<span class="sec">${esc(num(shot.sec))}s</span></div>` : `<div class="thumb">${placeholderSVG(shot)}<span class="sec">${esc(num(shot.sec))}s</span></div>`}<span class="m"><b>${esc(shot.n)}</b>${clip ? esc(shot.title) : "待生成"}</span></a>`; }).join("")}</div>`;
+    return `<a class="cliptile" href="#/${esc(row.id)}/board/${esc(shot.id)}" data-shot-tile="${esc(shot.id)}" data-has-clip="${clip ? 1 : 0}">${clip ? `<div class="thumb">${clip.cut.still ? `<img src="${esc(mediaUrl(clip.path))}" alt="${esc(shot.title)} Ключевой кадр" loading="lazy">` : `<video src="${esc(mediaUrl(clip.path))}#t=${num(clip.cut.in)}" preload="metadata" muted playsinline></video>`}<span class="sec">${esc(num(shot.sec))} с</span></div>` : `<div class="thumb">${placeholderSVG(shot)}<span class="sec">${esc(num(shot.sec))} с</span></div>`}<span class="m"><b>${esc(shot.n)}</b>${clip ? esc(shot.title) : "Ожидает генерации"}</span></a>`; }).join("")}</div>`;
 }
 
 function bindFilm(C) {
@@ -1914,7 +2007,7 @@ function viewReview(row, E, arg) {
   const review = E.review;
   const hooks = review?.deleted_hooks || [];
   if (!review || (!review.findings.length && !hooks.length && !review.verdict)) {
-    return `<div class="wrap" data-view="review"><div class="head"><div><h2>审查意见</h2><div class="sub"></div></div><div class="actions">${editButton(E.docs.review, "", "编辑原文", "btn ghost")}</div></div>${problemNotices(E)}<div data-raw="${esc(E.docs.review)}"><div class="loading">正在读取原文…</div></div></div>`;
+    return `<div class="wrap" data-view="review"><div class="head"><div><h2>Результаты проверки</h2><div class="sub"></div></div><div class="actions">${editButton(E.docs.review, "", "Править", "btn ghost")}</div></div>${problemNotices(E)}<div data-raw="${esc(E.docs.review)}"><div class="loading">Загрузка текста…</div></div></div>`;
   }
   const C = context(E);
   const counts = { must: 0, should: 0, could: 0 };
@@ -1924,29 +2017,29 @@ function viewReview(row, E, arg) {
   }
   const list = review.findings.filter((finding) => S.reviewFilter === "all" || finding.sev === S.reviewFilter);
   const where = (id) => {
-    if (id.startsWith("SHOT-")) return `<a class="pill id" href="#/${esc(row.id)}/board/${esc(id)}">${icon("film")}镜 ${esc(sceneShort(id))} ${esc(C.shot[id]?.title || "")}</a>`;
-    if (id.startsWith("CUT-")) return `<a class="pill id" href="#/${esc(row.id)}/film?cut=${esc(id)}">${icon("sfx")}剪辑 ${esc(sceneShort(id))}</a>`;
-    return `<a class="pill id" href="#/${esc(row.id)}/script/${esc(id)}">${icon("text")}剧本 ${esc(sceneShort(id))}</a>`;
+    if (id.startsWith("SHOT-")) return `<a class="pill id" href="#/${esc(row.id)}/board/${esc(id)}">${icon("film")}Кадр ${esc(sceneShort(id))} ${esc(C.shot[id]?.title || "")}</a>`;
+    if (id.startsWith("CUT-")) return `<a class="pill id" href="#/${esc(row.id)}/film?cut=${esc(id)}">${icon("sfx")}Монтаж ${esc(sceneShort(id))}</a>`;
+    return `<a class="pill id" href="#/${esc(row.id)}/script/${esc(id)}">${icon("text")}Сценарий ${esc(sceneShort(id))}</a>`;
   };
   const tone = review.verdictTone || "warn";
-  const scopeText = review.scope ? review.scope.replace(/[、,，]\s*/g, " · ") : (review.independent ? "独立审查" : "自检");
+  const scopeText = review.scope ? review.scope.split(/[、,，]\s*/).map(term).join(" · ") : (review.independent ? "Независимая проверка" : "Самопроверка");
   const hooksHtml = hooks.length ? `<article class="card finding should" id="f-deleted-hooks"><div class="fb">
-    <div class="fh"><span class="tag should">亮点保护</span><span class="t">被删的强钩子</span></div>
+    <div class="fh"><span class="tag should">Сохранить сильные моменты</span><span class="t">Удалённые зацепки</span></div>
     <div>${hooks.map((hook) => `<p>${esc(hook)}</p>`).join("")}</div>
   </div></article>` : "";
   return `<div class="wrap" data-view="review">
-    <div class="head"><div><h2>审查意见</h2><div class="sub"></div></div><div class="actions">${editButton(E.docs.review, "", "编辑原文", "btn ghost")}</div></div>
+    <div class="head"><div><h2>Результаты проверки</h2><div class="sub"></div></div><div class="actions">${editButton(E.docs.review, "", "Править", "btn ghost")}</div></div>
     ${problemNotices(E)}
-    <section class="verdict"><span class="vv ${esc(tone)}">${icon(tone === "ok" ? "check" : "alert")}${esc(review.verdict || "已审查")}</span><span class="vm">${esc(scopeText)}</span>
-      ${review.findings.length ? `<div class="seg">${[["all", `全部 ${review.findings.length}`], ["must", `必须改 ${counts.must}`], ["should", `建议改 ${counts.should}`], ["could", `可以更好 ${counts.could}`]].map(([key, label]) => `<button type="button" data-rf="${key}" aria-pressed="${S.reviewFilter === key}">${label}</button>`).join("")}</div>` : ""}</section>
+    <section class="verdict"><span class="vv ${esc(tone)}">${icon(tone === "ok" ? "check" : "alert")}${esc(term(review.verdict) || "Проверено")}</span><span class="vm">${esc(scopeText)}</span>
+      ${review.findings.length ? `<div class="seg">${[["all", `Все ${review.findings.length}`], ["must", `Обязательно ${counts.must}`], ["should", `Рекомендуем ${counts.should}`], ["could", `Идеи ${counts.could}`]].map(([key, label]) => `<button type="button" data-rf="${key}" aria-pressed="${S.reviewFilter === key}">${label}</button>`).join("")}</div>` : ""}</section>
     ${list.map((finding) => { const shots = finding.targets.filter((id) => C.shot[id]);
       return `<article class="card finding ${finding.sev}" id="f-${esc(finding.id)}"><div class="fb">
       <div class="fh"><span class="tag ${finding.sev}">${SEVERITY_LABEL[finding.sev]}</span><span class="t">${esc(finding.title)}</span><span class="rid">${esc(finding.id)}</span></div>
-      <div class="fgrid"><span class="k">位置</span><div class="pills">${finding.targets.map(where).join("") || esc(finding.where || "—")}</div>
-        <span class="k">问题</span><div>${esc(finding.evidence || "—")}</div>
-        <span class="k">影响</span><div>${esc(finding.impact || "—")}</div>
-        <span class="k">改法</span><div class="fix">${esc(finding.fix || "—")}</div></div>
-      <div class="ff"><button class="btn sm ${finding.sev === "must" ? "primary" : ""}" type="button" data-copy="${esc(`请按 ${row.id} 审查意见 ${finding.id}（${finding.title}）修改：${finding.fix}`)}" data-copy-label="已复制，去对话里发送">${icon("copy")}复制修改请求</button>
+      <div class="fgrid"><span class="k">Где</span><div class="pills">${finding.targets.map(where).join("") || esc(finding.where || "—")}</div>
+        <span class="k">Проблема</span><div>${esc(finding.evidence || "—")}</div>
+        <span class="k">Влияние</span><div>${esc(finding.impact || "—")}</div>
+        <span class="k">Правка</span><div class="fix">${esc(finding.fix || "—")}</div></div>
+      <div class="ff"><button class="btn sm ${finding.sev === "must" ? "primary" : ""}" type="button" data-copy="${esc(`Исправь серию ${row.id} по замечанию ${finding.id} «${finding.title}». ${finding.fix}`)}" data-copy-label="Скопировано. Вставьте запрос в чат.">${icon("copy")}Копировать запрос на правку</button>
         ${shots.length ? `<span class="mini-thumbs">${shots.map((id) => `<a href="#/${esc(row.id)}/board/${esc(id)}" title="${esc(id)}">${thumb(C, C.shot[id], false)}</a>`).join("")}</span>` : ""}</div>
     </div></article>`; }).join("")}
     ${hooksHtml}
@@ -1959,15 +2052,15 @@ function viewFiles() {
   const visible = (S.files || []).filter((file) => creatorSection(file.path, S.status?.ownership));
   const groups = new Map();
   for (const file of visible) {
-    const key = episodeName(file.path) || "全剧";
+    const key = episodeName(file.path) || "Сериал";
     if (!groups.has(key)) groups.set(key, []);
     groups.get(key).push(file);
   }
-  const order = [...groups.keys()].sort((a, b) => (a === "全剧" ? -1 : b === "全剧" ? 1 : a.localeCompare(b, "zh-CN", { numeric: true })));
+  const order = [...groups.keys()].sort((a, b) => (a === "Сериал" ? -1 : b === "Сериал" ? 1 : a.localeCompare(b, "ru-RU", { numeric: true })));
   const rank = (file) => SECTION_ORDER.indexOf(creatorSection(file.path, S.status?.ownership));
-  return `<div class="wrap" data-view="files"><div class="head"><div><h2>全部文件</h2><div class="sub">${visible.length} 份</div></div></div>
-    ${(S.tree?.warnings || []).length ? '<div class="notice">部分内容暂时无法读取，已列出其余文件。</div>' : ""}
-    ${order.map((key) => `<div class="file-group"><h4>${esc(key)}</h4><div class="card files-list">${groups.get(key).sort((a, b) => rank(a) - rank(b) || fileLabel(a.path).localeCompare(fileLabel(b.path), "zh-Hans-CN")).map(fileRow).join("")}</div></div>`).join("") || '<div class="empty"><p>暂无文件</p></div>'}
+  return `<div class="wrap" data-view="files"><div class="head"><div><h2>Все файлы</h2><div class="sub">${visible.length}</div></div></div>
+    ${(S.tree?.warnings || []).length ? '<div class="notice">Часть файлов не удалось открыть. Здесь показаны все доступные.</div>' : ""}
+    ${order.map((key) => `<div class="file-group"><h4>${esc(key)}</h4><div class="card files-list">${groups.get(key).sort((a, b) => rank(a) - rank(b) || fileLabel(a.path).localeCompare(fileLabel(b.path), "ru-RU")).map(fileRow).join("")}</div></div>`).join("") || '<div class="empty"><p>Пока нет файлов</p></div>'}
   </div>`;
 }
 
@@ -1975,15 +2068,15 @@ function viewFile(q) {
   const path = q.get("path") || "";
   const file = (S.files || []).find((item) => item.path === path);
   const back = episodeName(path) ? `#/${episodeName(path)}` : "#/files";
-  return `<div class="wrap" data-view="file"><div class="head"><div><div class="eyebrow">${esc([episodeName(path) || "全剧", CONTENT_META[creatorSection(path)]?.label].filter(Boolean).join(" · "))}</div><h2>${esc(fileLabel(path))}</h2><div class="sub mono">${esc(pathSegments(path).at(-1) || "")}</div></div>
-    <div class="actions"><a class="btn ghost" href="${esc(back)}">${icon("left")}返回</a>${file && creatorEditable(file) ? editButton(path) : ""}</div></div>
-    <div data-raw="${esc(path)}" data-kind="${file?.type === "media" ? "media" : "text"}"><div class="loading">正在读取…</div></div></div>`;
+  return `<div class="wrap" data-view="file"><div class="head"><div><div class="eyebrow">${esc([episodeName(path) || "Сериал", CONTENT_META[creatorSection(path)]?.label].filter(Boolean).join(" · "))}</div><h2>${esc(fileLabel(path))}</h2><div class="sub mono">${esc(displayFilename(path))}</div></div>
+    <div class="actions"><a class="btn ghost" href="${esc(back)}">${icon("left")}Назад</a>${file && creatorEditable(file) ? editButton(path) : ""}</div></div>
+    <div data-raw="${esc(path)}" data-kind="${file?.type === "media" ? "media" : "text"}"><div class="loading">Загрузка…</div></div></div>`;
 }
 
 async function fillRaw(sequence) {
   for (const host of $$("[data-raw]")) {
     const path = host.dataset.raw;
-    if (!path) { host.innerHTML = '<p class="muted">找不到这份文件。</p>'; continue; }
+    if (!path) { host.innerHTML = '<p class="muted">Файл не найден.</p>'; continue; }
     try {
       if (host.dataset.kind === "media") {
         const info = await api(`/api/media?${query({ project: S.project, path })}`);
@@ -2009,10 +2102,10 @@ async function fillRaw(sequence) {
 
 function viewEdit(q) {
   const path = q.get("path") || "";
-  return `<div class="wrap" data-view="edit"><div id="editNotice"></div><div class="edit-shell"><div class="editbar" id="editbar">${icon("edit")}<b class="mono">${esc(pathSegments(path).at(-1) || "")}</b>
-      <span class="actions"><span class="state" id="editState">正在读取…</span><a class="btn sm ghost" href="${esc(q.get("back") || viewForPath(path))}">返回</a><button class="btn sm primary" type="button" id="saveButton" data-act="save" disabled>保存 <kbd>⌘S</kbd></button></span></div>
+  return `<div class="wrap" data-view="edit"><div id="editNotice"></div><div class="edit-shell"><div class="editbar" id="editbar">${icon("edit")}<b class="mono">${esc(displayFilename(path))}</b>
+      <span class="actions"><span class="state" id="editState">Загрузка…</span><a class="btn sm ghost" href="${esc(q.get("back") || viewForPath(path))}">Назад</a><button class="btn sm primary" type="button" id="saveButton" data-act="save" disabled>Сохранить <kbd>⌘S</kbd></button></span></div>
     <div id="editExternalBanner"></div>
-    <label class="sr-only" for="editor">原文</label><textarea class="editor" id="editor" spellcheck="false" disabled></textarea></div></div>`;
+    <label class="sr-only" for="editor">Оригинал</label><textarea class="editor" id="editor" spellcheck="false" disabled></textarea></div></div>`;
 }
 
 function findHeadingOffset(content, at) {
@@ -2083,7 +2176,7 @@ async function openEditor(q, sequence) {
     editor.disabled = !editable;
     editor.addEventListener("input", () => setDirty(editor.value !== S.edit.original));
     setDirty(false);
-    $("#editState").textContent = editable ? "已载入" : "只读";
+    $("#editState").textContent = editable ? "Загружено" : "Только чтение";
     if (at) {
       const fullText = editor.value;
       const index = findHeadingOffset(fullText, at);
@@ -2111,7 +2204,7 @@ function setDirty(dirty) {
   const save = $("#saveButton");
   if (save) save.disabled = !S.edit.writable || S.edit.saving || !dirty;
   const state = $("#editState");
-  if (state && !S.edit.saving) state.textContent = dirty ? "有未保存的修改" : state.textContent === "有未保存的修改" ? "已保存" : state.textContent;
+  if (state && !S.edit.saving) state.textContent = dirty ? "Есть правки" : state.textContent === "Есть правки" ? "Сохранено" : state.textContent;
   document.title = `${dirty ? "● " : ""}${document.title.replace(/^● /, "")}`;
 }
 
@@ -2121,11 +2214,11 @@ function showExternalUpdateBanner(diskVersion, dirty) {
   if ($('#saveError[data-conflict="1"]')) return;
   S.edit.externalVersion = diskVersion;
   const text = dirty
-    ? "磁盘文件已在外部更新，你的未保存草稿已保留"
-    : "磁盘文件已更新";
-  const loadLabel = dirty ? "载入磁盘版本" : "载入新版";
+    ? "Файл изменился на диске. Ваши правки остались в редакторе."
+    : "Файл изменился на диске";
+  const loadLabel = dirty ? "Загрузить с диска" : "Загрузить новую версию";
   host.innerHTML = `<div class="external-update-banner" id="externalUpdateBanner" role="status">${icon("alert")}<span>${esc(text)}</span>
-    <span class="actions"><button class="btn sm" type="button" data-act="apply-external">${esc(loadLabel)}</button><button class="btn sm ghost" type="button" data-act="dismiss-external">忽略</button></span></div>`;
+    <span class="actions"><button class="btn sm" type="button" data-act="apply-external">${esc(loadLabel)}</button><button class="btn sm ghost" type="button" data-act="dismiss-external">Скрыть</button></span></div>`;
 }
 
 function hideExternalUpdateBanner() {
@@ -2154,7 +2247,7 @@ async function reloadEditorFromDisk({ preserveScroll = true, silentLabel = "" } 
     const notice = $("#editNotice");
     if (notice) notice.innerHTML = "";
     const state = $("#editState");
-    if (state) state.textContent = silentLabel || (edit.writable ? "已载入" : "只读");
+    if (state) state.textContent = silentLabel || (edit.writable ? "Загружено" : "Только чтение");
     return true;
   } catch (error) {
     if (S.edit === edit) toast(friendlyFailure(error.message));
@@ -2169,7 +2262,7 @@ async function save({ force = false } = {}) {
   const content = editor.value;
   edit.saving = true;
   setDirty(true);
-  $("#editState").textContent = "正在保存…";
+  $("#editState").textContent = "Сохранение…";
   try {
     const body = force
       ? { content, expectedVersion: edit.version, force: true }
@@ -2188,28 +2281,28 @@ async function save({ force = false } = {}) {
     edit.saving = false;
     $("#editNotice").innerHTML = "";
     hideExternalUpdateBanner();
-    $("#editState").textContent = `已保存 · ${new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}`;
+    $("#editState").textContent = `Сохранено · ${new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}`;
     setDirty(!savedContentIsCurrent(content, editor.value));
-    toast(force ? "已覆盖保存，页面内容已同步更新。" : "已保存，页面内容已同步更新。");
-    try { await refreshProject(); await seedRevision(); } catch (_error) { toast("内容已保存，但刷新失败，请稍后重试"); }
+    toast(force ? "Файл перезаписан. Страница обновлена." : "Файл сохранён. Страница обновлена.");
+    try { await refreshProject(); await seedRevision(); } catch (_error) { toast("Файл сохранён. Не удалось обновить страницу. Повторите попытку позже."); }
   } catch (error) {
     if (S.edit !== edit) return;
     edit.saving = false;
     setDirty(true);
-    $("#editState").textContent = "没有保存";
+    $("#editState").textContent = "Не сохранено";
     const conflict = error.status === 409;
     if (conflict) {
       hideExternalUpdateBanner();
       const lines = error.data?.lines;
-      const diskInfo = typeof lines === "number" ? `（磁盘 ${lines} 行）` : "";
+      const diskInfo = typeof lines === "number" ? ` (строк на диске — ${lines})` : "";
       $("#editNotice").innerHTML = `<div class="conflict-card" id="saveError" data-conflict="1" role="alert">
-        <div class="conflict-title">${icon("alert")}<span>磁盘上的文稿比当前版本更新</span></div>
-        <div class="conflict-body">文件已在外部更新${esc(diskInfo)}，当前草稿已保留。</div>
+        <div class="conflict-title">${icon("alert")}<span>На диске более новая версия документа</span></div>
+        <div class="conflict-body">Файл изменён вне студии${esc(diskInfo)}. Ваши правки остались в редакторе.</div>
         <div class="conflict-actions">
-          <button class="btn sm ghost" type="button" data-act="copy-draft">${icon("copy")}复制我的修改</button>
+          <button class="btn sm ghost" type="button" data-act="copy-draft">${icon("copy")}Копировать мои правки</button>
           <span class="conflict-spacer"></span>
-          <button class="btn sm" type="button" data-act="reload-latest">载入磁盘版本</button>
-          <button class="btn sm danger" type="button" data-act="force-save">以我的修改覆盖保存</button>
+          <button class="btn sm" type="button" data-act="reload-latest">Загрузить с диска</button>
+          <button class="btn sm danger" type="button" data-act="force-save">Заменить моей версией</button>
         </div>
       </div>`;
     } else {
@@ -2226,8 +2319,8 @@ function openPalette(initial = "") {
   S.palette.scope = route.ep ? "ep" : "series";
   S.palette.ep = route.ep;
   host.hidden = false;
-  host.innerHTML = `<div class="pal"><div class="pal-in">${icon("search")}<input id="palq" placeholder="搜索台词、镜头、设定、提示词、审查…" autocomplete="off" aria-label="搜索"><kbd>esc</kbd></div>
-    <div class="pal-scope">${route.ep ? `<button class="pill ${S.palette.scope === "ep" ? "on" : ""}" type="button" data-scope="ep">本集 ${esc(route.ep)}</button>` : ""}<button class="pill ${S.palette.scope === "series" ? "on" : ""}" type="button" data-scope="series">全剧</button></div>
+  host.innerHTML = `<div class="pal"><div class="pal-in">${icon("search")}<input id="palq" placeholder="Реплики, кадры, образы, промпты, замечания…" autocomplete="off" aria-label="Поиск"><kbd>esc</kbd></div>
+    <div class="pal-scope">${route.ep ? `<button class="pill ${S.palette.scope === "ep" ? "on" : ""}" type="button" data-scope="ep">Серия ${esc(route.ep)}</button>` : ""}<button class="pill ${S.palette.scope === "series" ? "on" : ""}" type="button" data-scope="series">Сериал</button></div>
     <div class="pal-res" id="palres" role="listbox"></div></div>`;
   const input = $("#palq");
   input.value = initial;
@@ -2279,13 +2372,13 @@ function paintResults(text, keepScroll = false) {
   const host = $("#palres");
   if (!host) return;
   if (!text) {
-    host.innerHTML = '<div class="pal-hint">搜台词、镜号、人物、提示词或审查</div>';
+    host.innerHTML = '<div class="pal-hint">Введите реплику, номер кадра, имя, промпт или замечание</div>';
     return;
   }
   const hits = S.palette.items;
-  if (!hits.length) { host.innerHTML = `<div class="pal-empty">没有找到「${esc(text)}」</div>`; return; }
+  if (!hits.length) { host.innerHTML = `<div class="pal-empty">Нет результатов по запросу «${esc(text)}»</div>`; return; }
   const groups = [...new Set(hits.map((hit) => hit.g))];
-  host.innerHTML = groups.map((group) => `<div class="pal-g">${esc(group)}</div>${hits.map((hit, index) => ({ hit, index })).filter((item) => item.hit.g === group).map(({ hit, index }) => {
+  host.innerHTML = groups.map((group) => `<div class="pal-g">${esc(term(group))}</div>${hits.map((hit, index) => ({ hit, index })).filter((item) => item.hit.g === group).map(({ hit, index }) => {
     const inTitle = hit.field !== "x";
     const whereHtml = hit.field === "w" ? snippet(hit) : esc(abbreviateSearchWhere(hit));
     return `<div class="pal-item" role="option" data-i="${index}" aria-selected="${index === S.palette.sel}"><span class="w" title="${esc(hit.w)}">${S.palette.scope === "series" ? `${esc(hit.ep)} · ` : ""}${whereHtml}</span><span class="x">${hit.field === "t" ? snippet(hit) : esc(hit.t)}${inTitle ? "" : `<span class="sn">${snippet(hit)}</span>`}</span></div>`;
@@ -2412,7 +2505,7 @@ async function render({ silent = false } = {}) {
     if (!S.episodes.has(row.id)) {
       if (!silent) {
         renderTop(route);
-        view.innerHTML = '<div class="loading">正在读取这一集…</div>';
+        view.innerHTML = '<div class="loading">Загрузка серии…</div>';
       }
     }
     try { E = await loadEpisode(row.id); }
@@ -2424,7 +2517,7 @@ async function render({ silent = false } = {}) {
   if (route.page === "files") html = viewFiles();
   else if (route.page === "file") html = viewFile(route.q);
   else if (route.page === "edit") html = viewEdit(route.q);
-  else if (route.page === "episode" && !row) html = `<div class="wrap"><div class="empty"><h3>没有 ${esc(route.ep)} 这一集</h3><p>它可能已被移动或改名。</p><a class="btn" href="#/">回到全剧</a></div></div>`;
+  else if (route.page === "episode" && !row) html = `<div class="wrap"><div class="empty"><h3>Серия ${esc(route.ep)} не найдена</h3><p>Возможно, её переместили или переименовали.</p><a class="btn" href="#/">К сериалу</a></div></div>`;
   else if (route.page === "episode" && row.legacy) html = viewLegacyEpisode(row);
   else if (route.page === "episode") {
     const args = [row, E, route.arg, route.q];
@@ -2444,7 +2537,7 @@ async function render({ silent = false } = {}) {
   bindBoardBlocking();
   bindScrollFades(view);
   const viewLabel = VIEWS.find((item) => item.key === route.view)?.label || "";
-  document.title = `${route.ep ? `${route.ep} ${viewLabel} · ` : ""}《${creatorTitle(S.series.title)}》· 短剧创作台`;
+  document.title = `${route.ep ? `${route.ep} ${viewLabel} · ` : ""}«${creatorTitle(S.series.title)}» · Студия сериалов`;
   renderInspector(row, E, route.page === "episode" && route.view === "board" ? route.arg : null);
   applyCss($("#inspector"));
   if (route.page === "episode" && route.view === "film" && E) bindFilm(context(E));
@@ -2513,7 +2606,7 @@ async function onClick(event) {
       S.copied.add(copy.dataset.key);
       local.set(`copied.${S.project}`, [...S.copied]);
     }
-    toast(copied ? (copy.dataset.copyLabel || `已复制 · ${copy.dataset.copy.length} 字符`) : "浏览器拒绝了剪贴板，请手动选中复制");
+    toast(copied ? (copy.dataset.copyLabel || `Скопировано · ${amount(copy.dataset.copy.length, "символ", "символа", "символов")}`) : "Браузер заблокировал буфер обмена. Выделите текст и скопируйте вручную.");
     if (copy.dataset.key) {
       const route = parseRoute(location.hash);
       const next = copy.dataset.next ? copy.dataset.key : null;
@@ -2536,16 +2629,16 @@ async function onClick(event) {
   if (action === "save") { save(); return; }
   if (action === "force-save") { save({ force: true }); return; }
   if (action === "close-ins") { go($("#inspector").dataset.back); return; }
-  if (action === "copy-draft") { const ok = await writeClipboard($("#editor").value); toast(ok ? "已复制你的修改" : "浏览器拒绝了剪贴板，请手动选中复制"); return; }
+  if (action === "copy-draft") { const ok = await writeClipboard($("#editor").value); toast(ok ? "Правки скопированы" : "Браузер заблокировал буфер обмена. Выделите текст и скопируйте вручную."); return; }
   if (action === "reload-latest") {
-    if (!confirm("载入磁盘版本会丢掉编辑框里还没保存的修改。确定吗？")) return;
+    if (!confirm("При загрузке с диска несохранённые правки будут потеряны. Продолжить?")) return;
     await reloadEditorFromDisk({ preserveScroll: true });
     return;
   }
   if (action === "apply-external") {
-    if (S.edit?.dirty && !confirm("载入磁盘版本会丢掉编辑框里还没保存的修改。确定吗？")) return;
-    const ok = await reloadEditorFromDisk({ preserveScroll: true, silentLabel: "已载入磁盘最新版" });
-    if (ok) showSyncHint("已同步");
+    if (S.edit?.dirty && !confirm("При загрузке с диска несохранённые правки будут потеряны. Продолжить?")) return;
+    const ok = await reloadEditorFromDisk({ preserveScroll: true, silentLabel: "Загружена последняя версия с диска" });
+    if (ok) showSyncHint("Обновлено");
     return;
   }
   if (action === "dismiss-external") {
@@ -2654,7 +2747,7 @@ function onHover(event) {
 }
 
 function onHashChange() {
-  if (S.edit?.dirty && !confirm("当前修改还没有保存，确认离开吗？")) {
+  if (S.edit?.dirty && !confirm("Выйти без сохранения правок?")) {
     history.replaceState(null, "", S.lastHash);
     return;
   }
@@ -2663,7 +2756,7 @@ function onHashChange() {
 }
 
 async function selectProject(id) {
-  if (S.edit?.dirty && !confirm("当前修改还没有保存，确认离开吗？")) { render(); return; }
+  if (S.edit?.dirty && !confirm("Выйти без сохранения правок?")) { render(); return; }
   S.edit = null;
   $("#view").dataset.state = "loading";
   try {
@@ -2684,7 +2777,7 @@ async function boot() {
     const data = await api("/api/projects");
     if (!data || !Array.isArray(data.projects)) throw new Error("invalid dashboard response");
     S.projects = data.projects;
-    if (!S.projects.length) { $("#topbar").innerHTML = `<a class="zs-brand" href="#/" aria-label="短剧创作台">${ZENSTORY_MARK_SVG}</a>`; showError("还没有发现可打开的短剧项目。"); return; }
+    if (!S.projects.length) { $("#topbar").innerHTML = `<a class="zs-brand" href="#/" aria-label="Студия сериалов">${ZENSTORY_MARK_SVG}</a>`; showError("Нет доступных проектов."); return; }
     const remembered = local.get("project", null);
     const id = S.projects.some((project) => project.id === remembered) ? remembered : S.projects[0].id;
     const loaded = await loadProject(id);
@@ -2751,8 +2844,8 @@ async function refreshOnReturn() {
         const editor = $("#editor");
         const focused = Boolean(editor && document.activeElement === editor);
         if (!S.edit.dirty && !focused) {
-          const reloaded = await reloadEditorFromDisk({ preserveScroll: true, silentLabel: "已同步磁盘最新版" });
-          if (reloaded) showSyncHint("已同步磁盘最新版");
+          const reloaded = await reloadEditorFromDisk({ preserveScroll: true, silentLabel: "Обновлено с диска" });
+          if (reloaded) showSyncHint("Обновлено с диска");
         } else if (!$('#saveError[data-conflict="1"]')) {
           showExternalUpdateBanner(rev.fileVersion, Boolean(S.edit.dirty));
         }
@@ -2822,11 +2915,11 @@ async function refreshOnReturn() {
       const rowChanged = JSON.stringify(currentRowBefore) !== JSON.stringify(currentRowAfter);
       if (!currentEpChanged && !rowChanged && prevMetaJson === nextMetaJson) {
         // Unrelated episode changed: zero DOM mutation on the active episode view.
-        showSyncHint("已同步");
+        showSyncHint("Обновлено");
         return;
       }
       await render({ silent: true });
-      showSyncHint("已同步");
+      showSyncHint("Обновлено");
       return;
     }
 
@@ -2841,7 +2934,7 @@ async function refreshOnReturn() {
           if (S.project !== projectId || sequence !== S.projectSequence) return;
           host.replaceChildren(renderDocument(filePath, data.content));
           window.scrollTo(savedScrollX, savedScrollY);
-          showSyncHint("已同步");
+          showSyncHint("Обновлено");
         } catch (_error) { /* ignore transient file read error */ }
       }
       return;
@@ -2849,7 +2942,7 @@ async function refreshOnReturn() {
 
     // Overview or files view.
     await render({ silent: true });
-    showSyncHint("已同步");
+    showSyncHint("Обновлено");
   } catch (_error) {
     /* keep existing view intact on transient network failure */
   } finally {
