@@ -611,7 +611,7 @@ class SuiteAnatomyTests(unittest.TestCase):
             .read_text(encoding="utf-8")
         )
         authority = project["creator_authority"]
-        self.assertEqual(authority["decisions_artifact"], "创作者决策/")
+        self.assertEqual(authority["decisions_artifact"], "Решения/")
         self.assertEqual(authority["visual_direction"]["status"], "unset")
         self.assertEqual(authority["production_profile"]["status"], "unset")
         self.assertTrue(

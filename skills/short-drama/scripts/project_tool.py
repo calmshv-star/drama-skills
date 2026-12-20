@@ -779,8 +779,9 @@ def initialize_project(
         }
     )
     if russian:
-        project["creator_authority"]["decisions_artifact"] = "Решения/"
         project["title"] = title.strip() or "Сериал без названия"
+    else:
+        project["creator_authority"]["decisions_artifact"] = "创作者决策/"
     project["format"]["aspect_ratio"] = aspect_ratio
     project["format"]["prompt_language"] = prompt_language
     if episode_count is not None:

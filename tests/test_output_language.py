@@ -145,8 +145,8 @@ class TemplateTests(unittest.TestCase):
             )
         )
         self.assertEqual(template["schema_version"], "1.0.0")
-        self.assertEqual(template["language"], "zh-CN")
-        self.assertEqual(template["format"]["prompt_language"], "en")
+        self.assertEqual(template["language"], "ru-RU")
+        self.assertEqual(template["format"]["prompt_language"], "ru-RU")
 
 
 CHECKER_SCRIPT = SUITE / "skills/short-drama/scripts/creator_markdown_check.py"
