@@ -221,6 +221,10 @@ _RU_STYLES = {
 
 
 def _ru_edit_option(label: str, value: str) -> str:
+    if label in {"接镜匹配", "颗粒"} and value.casefold() == "нет":
+        return "无"
+    if label == "画幅与帧率":
+        return re.sub(r"(?<=\d)\s*(?:кадр(?:а|ов)?(?:/с)?|к/с)\b", "fps", value, flags=re.I)
     if label == "画面":
         if value.casefold() == "без коррекции":
             return "不校"
@@ -281,7 +285,8 @@ def _ru_line(line: str, *, script: bool) -> str:
     if label in {"参考", "输入参考图", "出场设定", "图片提示词项", "参考音频", "连戏锁", "未拍场次"}:
         value = _ru_reference(value)
     if label in {"时长", "成片目标时长"}:
-        value = re.sub(r"(?<=\d)\s*с(?:ек\.?)?$", "s", value)
+        value = re.sub(r"(?<=\d)\s*мин(?:ут[аы]?|\.)?(?=\s*(?:\d|$))", "min", value, flags=re.I)
+        value = re.sub(r"(?<=\d)\s*с(?:ек(?:унд[аыу]?|\.)?)?$", "s", value, flags=re.I)
     value = _ru_edit_option(label, value)
     return field[1] + label + (field[3] or "") + field[4] + "：" + value
 

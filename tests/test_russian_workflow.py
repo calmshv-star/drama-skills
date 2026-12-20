@@ -80,6 +80,19 @@ class RussianWorkflowTests(unittest.TestCase):
         self.assertEqual(counts["on_screen_text_characters"], 4)
         self.assertFalse(review.get("issues"))
 
+    def test_delivery_options_in_russian(self) -> None:
+        editing = load("short-drama-edit", "edit_tool")
+        with tempfile.TemporaryDirectory() as work:
+            listing = Path(work) / "Монтажный лист.md"
+            body = (EPISODE / listing.name).read_text(encoding="utf-8").replace("4s", "1мин30с")
+            body = body.replace("24fps", "24кадр\n- Стык планов: нет\n- Зерно: нет")
+            listing.write_text(body, encoding="utf-8")
+            delivery, _, _ = editing.parse_cut_list(listing)
+            self.assertEqual(delivery.target_seconds, 90)
+            self.assertEqual(delivery.fps, 24)
+            self.assertFalse(delivery.shot_match)
+            self.assertIsNone(delivery.grain)
+
     def test_edit_list(self) -> None:
         editing = load("short-drama-edit", "edit_tool")
         _, cuts, _ = editing.parse_cut_list(EPISODE / "Монтажный лист.md")
