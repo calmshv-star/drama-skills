@@ -344,6 +344,19 @@ def _film_name(episode: Path) -> str:
     return "Серия.mp4" if episode.parent.name == "Серии" else "成片.mp4"
 
 
+_RU_MEDIA = {
+    "分段": "Фрагменты", "字幕.srt": "Субтитры.srt", "字幕.ass": "Субтитры.ass",
+    "画面文字.ass": "Надписи.ass", "叠层.props.json": "Наложение.props.json", "叠层.webm": "Наложение.webm",
+    "成片-未混音.mp4": "Серия-без-сведения.mp4", "成片-含音效.mp4": "Серия-с-эффектами.mp4",
+}
+
+
+def _output_path(directory: Path, name: str) -> Path:
+    if directory.name == "Монтаж" and directory.parent.name == "production":
+        name = _RU_MEDIA.get(name, name)
+    return directory / name
+
+
 SEGMENT_DIRECTORY = "分段"
 # A CJK subtitle needs a font that actually has the glyphs. libass falls back
 # through fontconfig when this one is absent, which is the right behaviour: a
@@ -3241,7 +3254,7 @@ def render(
             "或改传 --screen-text-mode remotion / --screen-text-mode off。"
         )
     output_root = _output_directory(episode)
-    segments_root = output_root / SEGMENT_DIRECTORY
+    segments_root = _output_path(output_root, SEGMENT_DIRECTORY)
     segments_root.mkdir(parents=True, exist_ok=True)
 
     def measure(cut: Cut) -> Optional[ChannelStats]:
@@ -3368,7 +3381,7 @@ def render(
             ),
             encoding="utf-8",
         )
-        joined = output_root / "成片-未混音.mp4"
+        joined = _output_path(output_root, "成片-未混音.mp4")
         # Pictures are stream-copied, but sound is not: every AAC segment opens
         # with an encoder-priming frame, and copying the segments end to end
         # left that frame as a ~32 ms dropout at each cut. The segments are
@@ -3413,7 +3426,7 @@ def render(
         if effects:
             # Mixed into its own file first, so the loudness pass below measures
             # the film the audience hears rather than the one before the chimes.
-            mixed = output_root / "成片-含音效.mp4"
+            mixed = _output_path(output_root, "成片-含音效.mp4")
             _run(_sound_effect_command(ffmpeg, joined, effects, mixed))
             joined = mixed
 
@@ -3434,7 +3447,7 @@ def render(
         active_layers = [] if screen_text_route == "off" else layers
         canvas = probe_stream(segments[0]) if cues or active_layers else {}
         if cues:
-            subtitle_path = output_root / "字幕.srt"
+            subtitle_path = _output_path(output_root, "字幕.srt")
             subtitle_path.write_text(_build_srt(cues), encoding="utf-8")
         if screen_text_route == "off" and layers:
             render_notices.append(
@@ -3469,14 +3482,14 @@ def render(
             screen_text_ass = _build_screen_text_ass(
                 active_layers, canvas.get("width") or 1080, canvas.get("height") or 1920
             )
-            screen_text_ass_path = output_root / "画面文字.ass"
+            screen_text_ass_path = _output_path(output_root, "画面文字.ass")
             screen_text_ass_path.write_text(screen_text_ass, encoding="utf-8")
             staged_screen_text = Path(scratch) / "screen_text.ass"
             staged_screen_text.write_text(screen_text_ass, encoding="utf-8")
             filters.append(f"ass=filename={_ffmpeg_filter_path(staged_screen_text)}")
         if cues and renderer != "remotion":
             ass_text = _build_ass(cues, canvas["width"] or 1080, canvas["height"] or 1920)
-            styled = styled_path = output_root / "字幕.ass"
+            styled = styled_path = _output_path(output_root, "字幕.ass")
             styled.write_text(ass_text, encoding="utf-8")
             staged_ass = Path(scratch) / "subtitles.ass"
             staged_ass.write_text(ass_text, encoding="utf-8")
@@ -4332,12 +4345,12 @@ def _render_external_overlay(
     has_output = any("{output}" in token for token in argv)
     if has_props != has_output:
         raise EditError("--overlay-renderer 使用占位符时必须同时包含 {props} 和 {output}")
-    props = output_root / "叠层.props.json"
+    props = _output_path(output_root, "叠层.props.json")
     if props.is_symlink():
         raise EditError(f"叠层参数路径不得为符号链接: {props}")
     if props.exists() and not props.is_file():
         raise EditError(f"叠层参数路径不是普通文件: {props}")
-    overlay = output_root / "叠层.webm"
+    overlay = _output_path(output_root, "叠层.webm")
     if overlay.is_symlink():
         raise EditError(f"叠层输出路径不得为符号链接: {overlay}")
     if overlay.exists():
@@ -4419,12 +4432,12 @@ def _render_remotion_overlay(
         raise EditError(
             f"PATH 上没有 npx，无法运行 Remotion 绘制{needed_for}；先装好 Node.js。{alternative}"
         )
-    props = output_root / "叠层.props.json"
+    props = _output_path(output_root, "叠层.props.json")
     props.write_text(
         json.dumps(_overlay_props(cues, layers, canvas, duration), ensure_ascii=False, indent=2),
         encoding="utf-8",
     )
-    overlay = output_root / "叠层.webm"
+    overlay = _output_path(output_root, "叠层.webm")
     result = subprocess.run(
         [npx, "remotion", "render", REMOTION_COMPOSITION, str(overlay),
          f"--props={props}", "--log=error",
@@ -5072,7 +5085,7 @@ def _segment_colours(ffmpeg: str, output_root: Path, cuts: Sequence[Cut]) -> lis
 
     rows: list[dict[str, Any]] = []
     for cut in cuts:
-        path = output_root / SEGMENT_DIRECTORY / f"{cut.cut_id}.mp4"
+        path = _output_path(output_root, SEGMENT_DIRECTORY) / f"{cut.cut_id}.mp4"
         colour = _segment_colour(ffmpeg, path) if path.is_file() else None
         row: dict[str, Any] = {"分段": path.name}
         if colour is None:
@@ -5492,7 +5505,46 @@ def _run(command: Sequence[str]) -> None:
         raise EditError(f"命令失败: {' '.join(command[:6])}…\n{result.stderr.strip()}")
 
 
-def _emit(payload: dict[str, Any]) -> None:
+_RU_REPORT_KEYS = {
+    "段数": "Фрагменты", "各段时长之和": "Длительность монтажа", "目标时长": "Целевая длительность",
+    "未采用镜头": "Исключённые кадры", "模式": "Режим", "提醒": "Предупреждения", "未测": "Не измерено",
+    "成片": "Серия", "分段": "Файлы фрагментов", "字幕": "Субтитры", "压制字幕": "Встроенные субтитры",
+    "压制画面文字": "Встроенные надписи", "叠层": "Наложение", "字幕渲染": "Рендерер субтитров",
+    "画面文字": "Надписи", "画面文字渲染": "Рендерер надписей", "音效": "Звуковые эффекты", "配音": "Озвучка",
+    "环境声": "Фоновый звук", "静帧段": "Статичные планы", "自动接镜": "Согласование цвета",
+    "已渲染": "Рендеринг выполнен",
+}
+_RU_EDIT_MESSAGES = {
+    "尚未生成素材的画幅、帧率、实际时长与配音有声区间（--plan-only 纸面预检）":
+        "Размер кадра, частоту, длительность и голос в ещё не созданных материалах проверяют после генерации",
+    "区间是否超过素材实际时长（PATH 上没有 ffprobe）":
+        "Без ffprobe нельзя проверить, входят ли отрезки в длительность исходных файлов",
+    "配音是否越过成片结尾、是否互相重叠（PATH 上没有 ffmpeg）":
+        "Без ffmpeg нельзя проверить наложения реплик и выход за конец серии",
+    "的素材尚未生成": "ожидается исходный файл",
+    "的音效文件尚未生成": "ожидается звуковой эффект",
+    "的配音文件尚未生成": "ожидается озвучка",
+    "的环境声文件尚未生成": "ожидается фоновый звук",
+    "（--plan-only 纸面预检）": " (предварительная проверка --plan-only)",
+    "的素材路径不安全或不在项目目录内": "небезопасный путь к файлу или выход за пределы проекта",
+    "的素材不存在或不在项目目录内": "файл отсутствует или находится вне проекта",
+    "剪辑单.md": "Монтажный лист.md", "视频提示词.md": "Промпты видео.md",
+    "剧本.md": "Сценарий.md", "分镜.md": "Раскадровка.md",
+}
+
+
+def _edit_message(text: str) -> str:
+    for source, translation in _RU_EDIT_MESSAGES.items():
+        text = text.replace(source, translation)
+    return text
+
+
+def _emit(payload: dict[str, Any], *, russian: bool = False) -> None:
+    if russian:
+        payload = {_RU_REPORT_KEYS.get(key, key): value for key, value in payload.items()}
+        for field in ("Предупреждения", "Не измерено", "findings"):
+            if isinstance(payload.get(field), list):
+                payload[field] = [_edit_message(v) if isinstance(v, str) else v for v in payload[field]]
     print(json.dumps(payload, ensure_ascii=False, indent=2, sort_keys=False, allow_nan=False))
 
 
@@ -5546,12 +5598,13 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
     parser.add_argument(
         "--overlay-renderer", default=None,
         help=(
-            "Внешняя команда для прозрачного видео с наложениями. Получает файл 叠层.props.json с width/height/fps/cues/layers. По умолчанию используются встроенные Remotion или ffmpeg"
+            "Внешняя команда для прозрачного видео с наложениями. Получает файл Наложение.props.json с width/height/fps/cues/layers. По умолчанию используются встроенные Remotion или ffmpeg"
         ),
     )
     arguments = parser.parse_args(argv)
 
     episode = Path(arguments.episode).resolve()
+    russian = episode.parent.name == "Серии"
     project_root = Path(arguments.project_root).resolve()
     try:
         if arguments.plan_only and arguments.command != "check":
@@ -5587,7 +5640,7 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
                 unmeasured.append("配音是否越过成片结尾、是否互相重叠（PATH 上没有 ffmpeg）")
             if unmeasured:
                 payload["未测"] = unmeasured
-            _emit(payload)
+            _emit(payload, russian=russian)
             return 1 if findings else 0
         if arguments.command == "render":
             findings, notices = _inspect_cuts(
@@ -5599,7 +5652,7 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
                 failed: dict[str, Any] = {"findings": findings, "已渲染": False}
                 if notices:
                     failed["提醒"] = notices
-                _emit(failed)
+                _emit(failed, russian=russian)
                 return 1
             result = render(
                 episode, project_root, cuts, delivery,
@@ -5613,12 +5666,12 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
             combined_notices = [*notices, *result.get("提醒", ())]
             if combined_notices:
                 result["提醒"] = combined_notices
-            _emit(result)
+            _emit(result, russian=russian)
             return 0
-        _emit(verify(episode, cuts, delivery, project_root))
+        _emit(verify(episode, cuts, delivery, project_root), russian=russian)
         return 0
     except EditError as error:
-        print(str(error), file=sys.stderr)
+        print(_edit_message(str(error)) if russian else str(error), file=sys.stderr)
         return 2
 
 

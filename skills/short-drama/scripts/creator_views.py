@@ -80,6 +80,18 @@ _EN_SCALE_RE = re.compile(
     r")\b",
     re.IGNORECASE,
 )
+_RU_SCALE_RE = re.compile(
+    r"\b(?:сверхкрупн(?:ый|ого|ым|ом)|очень крупн(?:ый|ого|ым|ом)"
+    r"|средне[- ]крупн(?:ый|ого|ым|ом)|по грудь|по пояс|в полный рост"
+    r"|общ(?:ий|его|им|ем)|дальн(?:ий|его|им|ем)|средн(?:ий|его|им|ем)"
+    r"|крупн(?:ый|ого|ым|ом)|деталь|детали|детальный план)\b",
+    re.IGNORECASE,
+)
+_RU_SCALE_CODES = {
+    "сверхкрупн": "大特写", "очень крупн": "特写", "средне крупн": "中近景",
+    "по грудь": "中近景", "по пояс": "中景", "в полный рост": "全景",
+    "общ": "全景", "дальн": "远景", "средн": "中景", "крупн": "近景", "детал": "细节",
+}
 _TRANSITION_BEFORE_DETAIL_RE = re.compile(
     r"(?:推至|推进至|推到|推进到|收至|收紧至|切至|落至|落定至|拉至|移至|摇至|转至|至|到|→|->)\s*[^，。；,;]{0,12}$"
 )
@@ -95,6 +107,9 @@ def _canonical_scale(token: str) -> str:
     if token == "中全景":
         return "全景"
     lowered = re.sub(r"[\s-]+", " ", token.strip().casefold())
+    for prefix, rung in _RU_SCALE_CODES.items():
+        if lowered.startswith(prefix):
+            return rung
     if lowered in {"extreme close up", "extreme close ups", "extreme closeup", "extreme closeups", "ecu"}:
         return "大特写"
     if lowered in {"medium close up", "medium close ups", "medium closeup", "medium closeups", "mcu"}:
@@ -125,7 +140,7 @@ def shot_scales(framing: str) -> list[str]:
 
     text = framing or ""
     raw_matches: list[tuple[int, int, str]] = []
-    for pattern in (_ZH_SCALE_RE, _EN_SCALE_RE):
+    for pattern in (_ZH_SCALE_RE, _EN_SCALE_RE, _RU_SCALE_RE):
         for match in pattern.finditer(text):
             raw_matches.append((match.start(), match.end(), match.group(0)))
     raw_matches.sort(key=lambda item: (item[0], -(item[1] - item[0])))
@@ -1328,7 +1343,8 @@ def parse_review(text: str) -> dict[str, Any]:
         "verdict": verdict_label,
         "verdictTone": verdict_tone,
         "verdictKind": verdict_kind,
-        "independent": "独立" in head.get("复核方式", ""),
+        "independent": "独立" in head.get("复核方式", "")
+        or bool(re.search(r"\bнезависим\w*", head.get("复核方式", ""), re.I)),
         "findings": findings,
         "deleted_hooks": deleted_hooks,
     }

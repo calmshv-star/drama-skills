@@ -80,6 +80,34 @@ class RussianWorkflowTests(unittest.TestCase):
         self.assertEqual(counts["on_screen_text_characters"], 4)
         self.assertFalse(review.get("issues"))
 
+    def test_russian_coverage_and_delivery_files(self) -> None:
+        views = load("short-drama", "creator_views")
+        self.assertEqual(views.shot_scales("средний план, наезд до крупного плана"), ["中景", "近景"])
+        self.assertEqual(views.shot_scales("общий план, затем сверхкрупный"), ["全景", "大特写"])
+        self.assertEqual(views.shot_scales("деталь руки"), ["细节"])
+        self.assertEqual(views.shot_scales("по грудь"), ["中近景"])
+        editing = load("short-drama-edit", "edit_tool")
+        directory = editing._output_directory(EPISODE)
+        self.assertEqual(editing._output_path(directory, "叠层.props.json").name, "Наложение.props.json")
+        self.assertEqual(editing._output_path(directory, "字幕.srt").name, "Субтитры.srt")
+
+    def test_russian_edit_plan_from_cli(self) -> None:
+        import json
+        import subprocess
+        import sys
+
+        script = ROOT / "skills/short-drama-edit/scripts/edit_tool.py"
+        proc = subprocess.run(
+            [sys.executable, "-B", str(script), "check", str(EPISODE), "--project-root",
+             str(EPISODE.parents[1]), "--plan-only"],
+            capture_output=True, encoding="utf-8", check=True,
+        )
+        report = json.loads(proc.stdout)
+        self.assertEqual(report["findings"], [])
+        self.assertEqual(report["Длительность монтажа"], 4)
+        self.assertIn("001.mp4", report["Предупреждения"][0])
+        self.assertNotRegex(proc.stdout, "[一-鿿]")
+
     def test_delivery_options_in_russian(self) -> None:
         editing = load("short-drama-edit", "edit_tool")
         with tempfile.TemporaryDirectory() as work:
@@ -218,12 +246,13 @@ class RussianWorkflowTests(unittest.TestCase):
     def test_review_and_overlay_fields(self) -> None:
         views = load("short-drama", "creator_views")
         review = views.check.ru_document(
-            "# EP001\n- Вердикт: REVISE\n\n## Blocker · REV-001 · Неверная ось\n"
+            "# EP001\n- Вердикт: REVISE\n- Вид проверки: Независимая проверка\n\n## Blocker · REV-001 · Неверная ось\n"
             "- Место: SHOT-EP001-001\n- Наблюдение: Руки поменялись.\n"
             "- Последствия: Жест прерывается.\n- Что изменить: Вернуть исходный ракурс.\n",
             "EP001-Проверка.md",
         )
         parsed = views.parse_review(review)
+        self.assertTrue(parsed["independent"])
         self.assertEqual(parsed["verdictKind"], "revise")
         self.assertEqual(parsed["findings"][0]["targets"], ["SHOT-EP001-001"])
         self.assertEqual(parsed["findings"][0]["evidence"], "Руки поменялись.")
