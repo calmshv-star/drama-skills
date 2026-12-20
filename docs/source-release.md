@@ -1,45 +1,25 @@
-# Source release
+# Выпуск архива исходного кода
 
-This repository publishes a tracked-source archive through the reviewed shared
-ZenStory source-release controls. A stable tag binds the reviewed source, exact-commit
-CI results and public release assets.
+В исходном проекте выпуск проходит общие проверки ZenStory. Стабильный тег связывает проверенную версию кода, результаты CI для конкретного коммита и публичные файлы выпуска. Русский форк не публикует пакеты от лица ZenStory.
 
-## Contract
+## Условия
 
-- `.release/policy.json` is source-bound and names the version file (`VERSION`),
-  the dated changelog, exact installable files, exclusions, and exact main CI jobs.
-- Pull requests run a read-only contract/archive validation.
-- `workflow_dispatch` is allowed only on `main` and never publishes. It also
-  proves the exact main commit's configured CI runs.
-- Only a stable `vX.Y.Z` tag push whose version and dated changelog agree can
-  publish. The tag commit must be on protected `main` with successful exact-SHA
-  CI. Assets are append-only; a same-name byte mismatch fails rather than
-  overwriting.
-- After GitHub source assets pass anonymous byte verification, a separate job
-  dispatches the existing ClawHub workflow with the exact tag and 40-character
-  source SHA. `CLAWHUB_QUEUED` means dispatch accepted, not published or
-  scan-clean.
+- В `.release/policy.json` перечислены файл `VERSION`, журнал изменений с датами, устанавливаемые файлы, исключения и обязательные задания CI ветки `main`.
+- В запросах на слияние проверки только читают данные и сверяют состав архива.
+- Запуск `workflow_dispatch` разрешён для `main`. Он подтверждает прохождение CI на выбранном коммите без публикации.
+- Для публикации требуется отправка тега `vX.Y.Z`. Версия и датированная запись в журнале должны совпадать. Коммит принадлежит защищённой `main` и прошёл CI для того же SHA. К файлам выпуска можно только добавлять новые. При различии байтов одноимённого файла процесс завершится ошибкой.
+- После анонимной проверки доступности и содержимого исходников отдельное задание передаёт точный тег и 40-символьный SHA в существующий процесс ClawHub. `CLAWHUB_QUEUED` подтверждает постановку в очередь. Факт публикации и результаты сканирования проверяются отдельно.
 
-## Release procedure
+## Порядок выпуска
 
-1. Update `VERSION` and add a dated changelog heading.
-2. Merge through the existing product and ClawHub inventory checks.
-3. Run **Source release** manually on `main` as a nonpublishing dry-run.
-4. Create the reviewed stable tag from that exact green main commit and push it.
-5. Inspect the source-release manifest, anonymous asset verification, and the
-   ClawHub audit separately. Never infer ClawHub success from the dispatch job.
+1. Обновите `VERSION` и добавьте датированный заголовок в журнал.
+2. Выполните слияние после проверок продукта и состава ClawHub.
+3. Вручную запустите пробный **Source release** на `main` без публикации.
+4. Создайте согласованный тег на проверенном коммите и отправьте его.
+5. По отдельности изучите манифест, проверку анонимного доступа к файлам и аудит ClawHub.
 
-## Safe reruns and failures
+## Сбои и повторные попытки
 
-Rerun the same workflow attempt only after diagnosing the failing channel. An
-already uploaded asset is accepted only when its public bytes match the same
-candidate; no workflow deletes, replaces, or `--clobber`s release assets. A
-GitHub API/auth/network error is a failure, not proof that an asset is absent. A
-ClawHub handoff can be re-dispatched for the same exact tag/source, while its
-existing ownership, rights, version/hash, scan and anonymous-audit gates remain
-authoritative.
+Сначала определите, где произошёл сбой, затем повторите ту же попытку. Ранее загруженный файл принимается только при полном совпадении публичных байтов. Процесс не удаляет и не заменяет файлы, не использует `--clobber`. Ошибка сети, авторизации или GitHub API не означает, что файл отсутствует. Для того же тега и исходников можно повторно запустить передачу в ClawHub с сохранением проверок владельца, прав, версии, хеша, сканирования и публичного доступа.
 
-The caller currently pins shared source controls to `d098c09a27f8fe58ccf3a13a894ecc3804747b7c`.
-When upgrading controls, change all four references together and pass the
-source-release pin-consistency check before merging. The separate ClawHub writer pin is
-unchanged and remains independently reviewed.
+Общие проверки зафиксированы на `d098c09a27f8fe58ccf3a13a894ecc3804747b7c`. При обновлении меняйте все четыре ссылки одновременно и проверяйте их согласованность перед слиянием. Отдельная версия компонента записи в ClawHub проверяется независимо.
