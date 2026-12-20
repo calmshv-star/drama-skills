@@ -1,4 +1,4 @@
-<!-- Last synced with README.md: 2026-11-24 -->
+> This is the original English guide for ZenStory. Its commands install the upstream version. For the Russian fork, see the [Russian installation guide](README.md#установка).
 
 <p align="center">
   <img src="https://raw.githubusercontent.com/zenstory-ai/zenstory/main/apps/web/public/brand/zenstory-ai-mark.svg" alt="" width="76" height="76">
@@ -17,7 +17,7 @@
   &nbsp;·&nbsp;
   <a href="#see-what-it-produces"><b>See what it produces</b></a>
   &nbsp;·&nbsp;
-  <a href="README.md"><b>中文</b></a>
+  <a href="README.md"><b>Русский</b></a>
 </p>
 
 <p align="center">

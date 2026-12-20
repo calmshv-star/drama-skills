@@ -1,6 +1,6 @@
 # See what it produces: excerpts of real output
 
-[中文](real-outputs.md)
+[Русский](real-outputs.md)
 
 These excerpts come from repository samples and versioned runs; each section names its source.
 Chinese text is translated where marked. A “…” marks an omission within a line or a whole paragraph;

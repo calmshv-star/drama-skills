@@ -373,7 +373,7 @@ def _report_template(
     artifacts: dict[str, str],
 ) -> dict[str, Any]:
     zero = dict.fromkeys(DIMENSIONS, 0)
-    evidence = dict.fromkeys(DIMENSIONS, "具体证据")
+    evidence = dict.fromkeys(DIMENSIONS, "конкретный пример из текста")
     return {
         "case_id": case_id,
         "replicate_id": replicate_id,
