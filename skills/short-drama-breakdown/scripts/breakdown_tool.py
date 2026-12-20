@@ -1671,52 +1671,52 @@ def render_table(profiles: Dict[str, Dict[str, Any]]) -> str:
 
 
 def main(argv: Optional[Sequence[str]] = None) -> int:
-    parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
+    parser = argparse.ArgumentParser(description="Измерение референсов и собственных серий по единым правилам.")
     sub = parser.add_subparsers(dest="command", required=True)
 
-    measure = sub.add_parser("measure", help="测量视频：时长、切点、镜长与代表帧拼图")
+    measure = sub.add_parser("measure", help="Измерить длительность видео, склейки и длину планов, собрать лист ключевых кадров")
     measure.add_argument("videos", nargs="+", type=Path)
     measure.add_argument("--out", type=Path, required=True)
     measure.add_argument("--scene-threshold", type=float, default=DEFAULT_SCENE_THRESHOLD)
-    measure.add_argument("--no-sheet", action="store_true", help="不出代表帧拼图")
+    measure.add_argument("--no-sheet", action="store_true", help="Пропустить лист ключевых кадров")
 
-    transcript = sub.add_parser("transcript", help="把带时间的转写挂到已测量的一集上")
+    transcript = sub.add_parser("transcript", help="Связать расшифровку с временными метками и уже измеренную серию")
     transcript.add_argument("measure", type=Path)
     transcript.add_argument("transcript", type=Path)
     transcript.add_argument("--subtitles", type=Path,
-                            help="配 T001/T005-T010 文本映射文件时传入同集 *.subtitles.json，自动合并区间起止时间")
+                            help="Для сопоставления T001/T005-T010 указать *.subtitles.json той же серии. Границы интервалов объединяются автоматически")
 
-    prof = sub.add_parser("profile", help="按系列汇总已测量的集")
-    prof.add_argument("series", nargs="+", help="名称=目录，例如 REF-A=输入/对标/REF-A/measure")
-    prof.add_argument("--opening", type=int, default=3, help="单列统计的开头集数（默认 3）")
-    prof.add_argument("--json", action="store_true", help="输出完整 JSON 而不是表格")
+    prof = sub.add_parser("profile", help="Свести результаты измерений по сериалам")
+    prof.add_argument("series", nargs="+", help="Имя=каталог, например REF-A=\"Входные материалы/Референсы/REF-A/measure\"")
+    prof.add_argument("--opening", type=int, default=3, help="Сколько первых серий считать отдельно (по умолчанию 3)")
+    prof.add_argument("--json", action="store_true", help="Вывести полный JSON вместо таблицы")
 
-    audio = sub.add_parser("audio", help="测音轨：有声区间与响度（不分对白和配乐）")
+    audio = sub.add_parser("audio", help="Измерить громкость и интервалы звучания без разделения речи и музыки")
     audio.add_argument("videos", nargs="+", type=Path)
     where = audio.add_mutually_exclusive_group(required=True)
-    where.add_argument("--measure", type=Path, help="写在这份 *.measure.json 旁边（只能配一个视频）")
-    where.add_argument("--out", type=Path, help="写进这个目录")
+    where.add_argument("--measure", type=Path, help="Сохранить рядом с указанным *.measure.json (только для одного видео)")
+    where.add_argument("--out", type=Path, help="Сохранить в этом каталоге")
     audio.add_argument("--noise-db", type=float, default=DEFAULT_SILENCE_DB,
                        help=f"低于这个电平算静音（默认 {DEFAULT_SILENCE_DB:g} dB）")
     audio.add_argument("--min-silence", type=float, default=DEFAULT_SILENCE_SECONDS,
                        help=f"静音至少持续这么多秒才算（默认 {DEFAULT_SILENCE_SECONDS:g}）")
 
-    shots = sub.add_parser("shots", help="按测量切点切出每镜小段与首、中、尾三帧，写 manifest.json")
+    shots = sub.add_parser("shots", help="Нарезать видео по склейкам, извлечь начальный, средний и конечный кадры каждого плана, записать manifest.json")
     shots.add_argument("video", type=Path)
     shots.add_argument("measure", type=Path)
-    shots.add_argument("--out", type=Path, help="默认 <REF-ID>/shots/<集名>/，与 measure 目录同级")
+    shots.add_argument("--out", type=Path, help="По умолчанию <REF-ID>/shots/<серия>/ рядом с measure")
     shots.add_argument("--inner-threshold", type=float, default=DEFAULT_INNER_THRESHOLD,
                        help=f"列镜内候选切点用的低阈值（默认 {DEFAULT_INNER_THRESHOLD:g}；不低于测量阈值时不列）")
-    subs = sub.add_parser("subtitles", help="扫烧录字幕区：每句字幕的出现与消失时间，并存字幕裁图与分页拼版")
+    subs = sub.add_parser("subtitles", help="Определить появление и исчезновение встроенных субтитров, сохранить вырезки и сводные листы")
     subs.add_argument("videos", nargs="+", type=Path)
     subs.add_argument("--out", type=Path, required=True)
     subs.add_argument("--band", default=",".join(f"{value:g}" for value in DEFAULT_SUBTITLE_BAND),
-                      help="字幕区：左,上,右,下 的画面比例（默认底部居中 %(default)s）")
+                      help="Область субтитров в долях кадра слева,сверху,справа,снизу (по умолчанию внизу по центру %(default)s)")
     subs.add_argument("--fps", type=float, default=DEFAULT_SUBTITLE_FPS,
                       help=f"每秒采样帧数（默认 {DEFAULT_SUBTITLE_FPS:g}，时间精度约 1/fps 秒）")
     subs.add_argument("--bright", type=int, default=DEFAULT_SUBTITLE_BRIGHT,
                       help=f"白亮字形的亮度下限 0–255（默认 {DEFAULT_SUBTITLE_BRIGHT}；黄字、彩字改用 --color）")
-    subs.add_argument("--color", help="字色，六位十六进制（如黄字 FFD400）；给了就按颜色找字形，不再看 --bright")
+    subs.add_argument("--color", help="Цвет букв в шестнадцатеричном виде (например, жёлтый FFD400). При указании цвета параметр --bright игнорируется")
     subs.add_argument("--color-tolerance", type=int, default=DEFAULT_COLOR_TOLERANCE,
                       help=f"每个通道与字色最多差多少仍算字形（默认 {DEFAULT_COLOR_TOLERANCE}）")
     subs.add_argument("--min-share", type=float, default=SUBTITLE_MIN_SHARE,
@@ -1724,16 +1724,16 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
     subs.add_argument("--change-share", type=float, default=SUBTITLE_CHANGE_SHARE,
                       help=f"相邻帧字形像素变动超过这个比例算换句（默认 {SUBTITLE_CHANGE_SHARE:g}）")
     subs.add_argument("--audio", type=Path,
-                      help="audio 子命令的输出目录；给了就记下有声时间里有字幕的比例 voiced_shown_share")
-    subs.add_argument("--no-crops", action="store_true", help="不存字幕裁图与字幕拼版")
+                      help="Папка результатов audio для расчёта voiced_shown_share, доли времени звучания с субтитрами")
+    subs.add_argument("--no-crops", action="store_true", help="Пропустить вырезки и сводные листы субтитров")
 
     sheet = sub.add_parser("subtitle-sheet",
-                           help="字幕区校准图：描边字最多的几帧叠比例网格，加各高度出现与变化描边字的比例")
-    sheet.add_argument("videos", nargs="+", type=Path, help="同一部剧的几集，帧从各集平均抽")
+                           help="Наложить сетку на кадры с максимальным числом букв с обводкой и показать распределение таких букв и их изменений по высоте")
+    sheet.add_argument("videos", nargs="+", type=Path, help="Несколько серий одного сериала для равномерного отбора кадров")
     sheet.add_argument("--out", type=Path, required=True)
     sheet.add_argument("--frames", type=int, default=SUBTITLE_SHEET_FRAMES,
                        help=f"图里放几帧（默认 {SUBTITLE_SHEET_FRAMES}）")
-    sheet.add_argument("--bright", type=int, default=DEFAULT_SUBTITLE_BRIGHT, help="字形亮度下限 0–255")
+    sheet.add_argument("--bright", type=int, default=DEFAULT_SUBTITLE_BRIGHT, help="Нижний порог яркости букв от 0 до 255")
 
     args = parser.parse_args(argv)
     try:

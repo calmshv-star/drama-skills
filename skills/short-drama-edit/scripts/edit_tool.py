@@ -5494,32 +5494,29 @@ def _positive_int(raw: str) -> int:
 
 
 def main(argv: Optional[Sequence[str]] = None) -> int:
-    parser = argparse.ArgumentParser(description="短剧剪辑：核对剪辑单、渲染成片、测量成片")
+    parser = argparse.ArgumentParser(description="Проверка монтажного листа, сборка и измерение готовой серии")
     parser.add_argument("command", choices=("check", "render", "verify"))
-    parser.add_argument("episode", help="剧集/<EP> 目录")
-    parser.add_argument("--project-root", default=".", help="项目根目录（解析素材相对路径）")
+    parser.add_argument("episode", help="Каталог Серии/<EP>")
+    parser.add_argument("--project-root", default=".", help="Корень проекта для относительных путей к материалам")
     parser.add_argument(
         "--partial", action="store_true",
-        help="局部试剪：未采用的上游镜头移入提醒，不阻断检查或渲染",
+        help="Пробный монтаж. Отсутствие отдельных планов вызывает предупреждение и позволяет продолжать проверку и сборку",
     )
     parser.add_argument(
         "--plan-only", action="store_true",
         help=(
-            "投产前纸面预检（仅用于 check）：仍严格校验算术、上游 ID、剧本逐字字幕、"
-            "画面文字、未采用镜头与路径安全，仅将尚未生成的本地素材降为提醒"
+            "Предварительная проверка до генерации (только check). Отсутствие локального медиафайла вызывает предупреждение. Расчёты, ID, точность субтитров, текст в кадре, исключённые планы и безопасность путей проверяются строго"
         ),
     )
-    parser.add_argument("--no-subtitles", action="store_true", help="render 时不烧字幕")
+    parser.add_argument("--no-subtitles", action="store_true", help="При сборке render пропустить встраивание субтитров")
     parser.add_argument(
         "--subtitles", choices=SUBTITLE_RENDERERS, default="ffmpeg",
-        help="字幕渲染方式：ffmpeg（默认，无外部依赖）或 remotion（需先安装，排版更好）",
+        help="Для субтитров использовать ffmpeg (по умолчанию) или remotion (расширенная вёрстка, нужна установка)",
     )
     parser.add_argument(
         "--screen-text-mode", choices=SCREEN_TEXT_MODES, default="auto",
         help=(
-            "画面文字渲染方式：auto（默认，复杂面板走 Remotion，无 Remotion 时纯字卡自动回退 ffmpeg ASS）、"
-            "remotion（强制走 Remotion）、ffmpeg（纯字卡直出，无需 Node/Remotion）、"
-            "off（跳过画面文字叠层，仍正常烧录字幕与导出成片）"
+            "Надписи поверх кадра. auto выбирает Remotion для сложной графики и допускает FFmpeg ASS для простых титров. remotion требует Remotion, ffmpeg выводит простые титры без Node, off отключает надписи с сохранением субтитров и экспорта"
         ),
     )
     parser.add_argument(
@@ -5536,8 +5533,7 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
     parser.add_argument(
         "--overlay-renderer", default=None,
         help=(
-            "可选外部透明叠层渲染命令：写入 叠层.props.json（含 width/height/fps/cues/layers）"
-            "并调用外部命令输出透明叠层视频，留空则沿用内置 Remotion / ffmpeg 路线"
+            "Внешняя команда для прозрачного видео с наложениями. Получает файл 叠层.props.json с width/height/fps/cues/layers. По умолчанию используются встроенные Remotion или ffmpeg"
         ),
     )
     arguments = parser.parse_args(argv)

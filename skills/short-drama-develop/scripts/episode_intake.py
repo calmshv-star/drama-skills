@@ -1104,7 +1104,7 @@ def check_episode_map(
 
 
 def _parser() -> argparse.ArgumentParser:
-    parser = argparse.ArgumentParser(description="Byte-accurate multi-episode screenplay intake guard")
+    parser = argparse.ArgumentParser(description="Побайтовая проверка импорта сценария из нескольких серий")
     commands = parser.add_subparsers(dest="command", required=True)
     index = commands.add_parser("index")
     index.add_argument("source", type=Path)
@@ -1137,7 +1137,7 @@ def _parser() -> argparse.ArgumentParser:
     merge.add_argument("--out", type=Path, required=True)
     merge.add_argument("--checkpoint", type=Path)
     merge.add_argument("--batch-size", type=int, required=True)
-    check_map = commands.add_parser("check-map", help="validate episode-map.jsonl syntax, IDs, and core keys")
+    check_map = commands.add_parser("check-map", help="Проверить синтаксис, идентификаторы и обязательные ключи episode-map.jsonl")
     check_map.add_argument("episode_map", type=Path)
     check_map.add_argument("--novel-index", type=Path, default=None)
     return parser

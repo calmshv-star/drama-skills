@@ -2188,39 +2188,39 @@ def create_server(
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(
-        description="Serve the local short-drama project dashboard"
+        description="Запустить локальную панель проектов коротких сериалов"
     )
     parser.add_argument(
-        "--workspace", required=True, type=Path, help="explicit workspace root to scan"
+        "--workspace", required=True, type=Path, help="Корневая папка для поиска проектов"
     )
     parser.add_argument(
-        "--host", default="127.0.0.1", help="loopback address (default: 127.0.0.1)"
+        "--host", default="127.0.0.1", help="Локальный адрес (по умолчанию 127.0.0.1)"
     )
     parser.add_argument("--port", default=8765, type=int)
     parser.add_argument(
         "--open",
         action="store_true",
-        help="open the dashboard in the default browser after binding",
+        help="После запуска открыть панель в браузере по умолчанию",
     )
     parser.add_argument(
         "--detach",
         action="store_true",
-        help="serve in a background process that outlives this shell",
+        help="Запустить в фоне с сохранением процесса после закрытия терминала",
     )
     parser.add_argument(
         "--restart",
         action="store_true",
-        help="stop a dashboard already serving this workspace before starting",
+        help="Перед запуском остановить работающую панель этой папки",
     )
     parser.add_argument(
         "--status",
         action="store_true",
-        help="print the recorded dashboard for this workspace and exit",
+        help="Показать сведения о панели этой папки и выйти",
     )
     parser.add_argument(
         "--stop",
         action="store_true",
-        help="stop the dashboard recorded for this workspace and exit",
+        help="Остановить панель этой папки и выйти",
     )
     parser.add_argument(
         "--session-file",

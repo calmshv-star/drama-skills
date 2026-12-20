@@ -1006,45 +1006,45 @@ def coverage(
 
 
 def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(description=__doc__)
+    parser = argparse.ArgumentParser(description="Создание и проверка индекса глав книги и отбор глав для анализа.")
     sub = parser.add_subparsers(dest="command", required=True)
 
-    build = sub.add_parser("index", help="build the chapter index for one source")
+    build = sub.add_parser("index", help="Построить индекс глав одного источника")
     build.add_argument("source", type=Path)
     build.add_argument("--out", type=Path, default=None)
     build.add_argument(
         "--unit",
         choices=CHAPTER_UNITS,
         default=None,
-        help="force the chapter unit instead of detecting it (章 / Chapter / 回 / 集 / 话 / 話 / 幕 / 节)",
+        help="Задать единицу нумерации вручную (Глава / Chapter / 章 / 回 / 集 / 话 / 話 / 幕 / 节)",
     )
     build.add_argument(
         "--ignore-preamble",
         action="store_true",
         default=False,
-        help="skip non-chapter metadata/synopsis text before the first chapter (emit warning instead of problem)",
+        help="Пропустить метаданные и аннотацию до первой главы с предупреждением",
     )
 
-    check = sub.add_parser("verify", help="re-check an index against its source")
+    check = sub.add_parser("verify", help="Сверить индекс с источником")
     check.add_argument("index", type=Path)
     check.add_argument("source", type=Path)
     check.add_argument(
         "--ignore-preamble",
         action="store_true",
         default=False,
-        help="accept ignored non-chapter preamble text before the first chapter",
+        help="Разрешить пропуск вводного текста перед первой главой",
     )
 
-    pick = sub.add_parser("sample", help="choose triage chapters spread across the book")
+    pick = sub.add_parser("sample", help="Выбрать главы из разных частей книги для предварительной оценки")
     pick.add_argument("index", type=Path)
     pick.add_argument("--count", type=int, default=DEFAULT_SAMPLE_COUNT)
 
-    cover = sub.add_parser("coverage", help="report chapters with no analysis file")
+    cover = sub.add_parser("coverage", help="Показать главы без файла анализа")
     cover.add_argument("index", type=Path)
     cover.add_argument("analysis_dir", type=Path)
     cover.add_argument("--stage", default=DEFAULT_COVERAGE_STAGE)
-    cover.add_argument("--start", type=int, default=None, help="first chapter sequence in range")
-    cover.add_argument("--end", type=int, default=None, help="last chapter sequence in range")
+    cover.add_argument("--start", type=int, default=None, help="Порядковый номер первой главы диапазона")
+    cover.add_argument("--end", type=int, default=None, help="Порядковый номер последней главы диапазона")
 
     args = parser.parse_args(argv)
 

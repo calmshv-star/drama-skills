@@ -2081,7 +2081,7 @@ def _poll_minimax_video(
 
 
 def main(argv: Sequence[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(description=__doc__)
+    parser = argparse.ArgumentParser(description="Адаптеры сервисов генерации. Получают по stdin подтверждённое задание и возвращают JSON через stdout.")
     parser.add_argument(
         "provider",
         choices=(

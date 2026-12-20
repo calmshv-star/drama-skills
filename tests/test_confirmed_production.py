@@ -235,10 +235,15 @@ class ConfirmedProductionTests(unittest.TestCase):
         profile = json.loads(re.findall(r"```json\n(.*?)\n```", card, re.S)[0])
         group = re.findall(r"```markdown\n(## GROUP-.*?)\n```", card, re.S)[0]
         entry = group.split()[1]
-        duration = int(re.findall(r"^- 时长：(\d+)s$", group, re.M)[0])
+        duration = int(re.findall(r"^- Длительность: (\d+)s$", group, re.M)[0])
 
         with tempfile.TemporaryDirectory() as directory:
-            root = self.make_project(directory)
+            root = Path(directory) / "project"
+            project_tool.initialize_project(
+                root, title="Фотолаборатория", language="ru-RU", aspect_ratio="9:16",
+                suite_root=SUITE / "skills/short-drama",
+            )
+            (root / "Серии/EP001").mkdir(parents=True, exist_ok=True)
             project_tool.configure_project(root, production_profile=profile)
             active = project_tool.project_status(root)["video_model_profile"]
             self.assertEqual(active, profile)
@@ -248,7 +253,7 @@ class ConfirmedProductionTests(unittest.TestCase):
             )
             self.assertTrue(active["multi_shot_containers"])
 
-            source = "剧集/EP001/视频提示词.md"
+            source = "Серии/EP001/Промпты видео.md"
             (root / source).write_text(group, encoding="utf-8")
             job = root / "group.json"
             task = {
@@ -258,7 +263,7 @@ class ConfirmedProductionTests(unittest.TestCase):
                 "adapter": "fixture",
                 "source": source,
                 "source_entry": entry,
-                "outputs": ["剧集/EP001/制作成果/video/group.mp4"],
+                "outputs": ["Серии/EP001/production/video/group.mp4"],
                 "parameters": {
                     "model": active["target_video_model"],
                     "duration": duration,

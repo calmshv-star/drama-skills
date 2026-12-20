@@ -1328,13 +1328,13 @@ def estimate(
 
 
 def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(description="Estimate screenplay duration from the project's declared rates.")
-    parser.add_argument("screenplay", nargs="?", type=Path, default=None, help="screenplay Markdown path (alternative to --script)")
-    parser.add_argument("--script", type=Path, default=None, help="screenplay Markdown path to parse and estimate directly in memory")
-    parser.add_argument("--speaker", action="append", default=None, help="explicit speaker whitelist override (repeatable)")
-    parser.add_argument("--extra-speaker", action="append", default=None, help="additional speaker label unioned onto declared or discovered speakers (repeatable)")
-    parser.add_argument("--project", type=Path, default=None, help="short-drama.json carrying format.pacing, target_seconds_per_episode and, when accepted, creator_authority.rhythm_profile.vo_share_max")
-    parser.add_argument("--target-seconds", type=float, default=None, help="this episode's own target length from the episode map; overrides format.target_seconds_per_episode")
+    parser = argparse.ArgumentParser(description="Оценка хронометража сценария по настройкам проекта")
+    parser.add_argument("screenplay", nargs="?", type=Path, default=None, help="Путь к сценарию Markdown вместо --script")
+    parser.add_argument("--script", type=Path, default=None, help="Путь к сценарию Markdown для разбора и оценки в памяти")
+    parser.add_argument("--speaker", action="append", default=None, help="Задать список говорящих вместо текущего. Можно повторять")
+    parser.add_argument("--extra-speaker", action="append", default=None, help="Добавить говорящего в заданный или найденный список. Можно повторять")
+    parser.add_argument("--project", type=Path, default=None, help="Файл short-drama.json с format.pacing, target_seconds_per_episode и согласованным creator_authority.rhythm_profile.vo_share_max")
+    parser.add_argument("--target-seconds", type=float, default=None, help="Целевая длительность этой серии по карте серий. Имеет приоритет перед format.target_seconds_per_episode")
     args = parser.parse_args(argv)
     if args.target_seconds is not None and _rate(args.target_seconds) is None:
         raise SystemExit("--target-seconds must be a finite number >= 0.001")

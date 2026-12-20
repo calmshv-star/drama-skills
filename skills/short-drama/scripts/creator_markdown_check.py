@@ -3637,13 +3637,13 @@ def validate_documents_with_warnings(
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("episode", type=Path, help="包含五份 Markdown 的剧集目录")
-    parser.add_argument("--project-root", type=Path, help="用于解析 REF 项目相对路径")
+    parser = argparse.ArgumentParser(description="Проверка связей между авторскими документами одной серии.")
+    parser.add_argument("episode", type=Path, help="Каталог серии с пятью документами Markdown")
+    parser.add_argument("--project-root", type=Path, help="Корень проекта для относительных путей REF")
     parser.add_argument(
         "--partial",
         action="store_true",
-        help="只核对已有的文档；缺少的文档相关规则跳过，不算通过也不算失败",
+        help="Проверить только существующие документы. Правила для отсутствующих документов пропускаются без оценки",
     )
     args = parser.parse_args()
     # 诊断与剧集路径都是中文。stdout 重定向时 Windows 用 ANSI 代码页，默认的

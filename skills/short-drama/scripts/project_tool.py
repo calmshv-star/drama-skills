@@ -3313,10 +3313,10 @@ def _parse_json_object_arg(raw: str | None, *, flag: str) -> dict[str, Any] | No
 
 
 def build_parser() -> argparse.ArgumentParser:
-    parser = argparse.ArgumentParser(description="Manage a short-drama filesystem project.")
+    parser = argparse.ArgumentParser(description="Управление файлами проекта короткого сериала")
     commands = parser.add_subparsers(dest="command", required=True)
 
-    init = commands.add_parser("init", help="Initialize a project without creative content.")
+    init = commands.add_parser("init", help="Создать пустой проект")
     init.add_argument("path")
     init.add_argument("--title", required=True)
     init.add_argument("--language", default="ru-RU")
@@ -3327,7 +3327,7 @@ def build_parser() -> argparse.ArgumentParser:
 
     configure = commands.add_parser(
         "configure",
-        help="Incrementally update short-drama.json and mark authority blocks accepted.",
+        help="Обновить поля short-drama.json и отметить согласованные блоки",
     )
     configure.add_argument("path", nargs="?", default=".")
     configure.add_argument("--title")
@@ -3338,46 +3338,46 @@ def build_parser() -> argparse.ArgumentParser:
     configure.add_argument("--target-seconds", type=float, dest="target_seconds_per_episode")
     configure.add_argument(
         "--pacing-json",
-        help="JSON object or @<path> for pacing rates.",
+        help="Темп речи и действий в формате JSON или @<путь>",
     )
     configure.add_argument(
         "--visual-direction-json",
-        help="JSON object or @<path> for visual_direction choices.",
+        help="Параметры visual_direction в формате JSON или @<путь>",
     )
     configure.add_argument(
         "--production-profile-json",
-        help="JSON object or @<path> for production_profile choices.",
+        help="Параметры production_profile в формате JSON или @<путь>",
     )
     configure.add_argument(
         "--rhythm-profile-json",
-        help="JSON object or @<path> for rhythm_profile fields.",
+        help="Поля rhythm_profile в формате JSON или @<путь>",
     )
     configure.add_argument(
         "--json",
         dest="json_payload",
-        help="JSON object or @<path> containing any subset of configure fields.",
+        help="Любые поля configure в формате JSON или @<путь>",
     )
     configure.add_argument(
         "--json-file",
         type=Path,
         dest="json_file",
-        help="Path to a UTF-8 JSON object file containing any subset of configure fields.",
+        help="Путь к файлу JSON в UTF-8 с любыми полями configure",
     )
 
     scaffold = commands.add_parser(
         "scaffold-episode",
-        help="Create missing episode skeletons and print a deterministic JSON gap checklist.",
+        help="Создать недостающие шаблоны серии и вывести в JSON список незаполненных данных",
     )
-    scaffold.add_argument("path", help="Project root (or path inside a project).")
-    scaffold.add_argument("episode", help="Episode identifier such as EP001.")
-    scaffold.add_argument("--title", help="Optional title for project/episode heading.")
+    scaffold.add_argument("path", help="Корень проекта или путь внутри него")
+    scaffold.add_argument("episode", help="Идентификатор серии, например EP001")
+    scaffold.add_argument("--title", help="Необязательное название проекта или серии")
 
-    status = commands.add_parser("status", help="Print a creator-safe project summary.")
+    status = commands.add_parser("status", help="Показать сводку проекта для автора")
     status.add_argument("path", nargs="?", default=".")
 
     package = commands.add_parser(
         "package",
-        help="[Deprecated; prefer export --manifest + verify] Package episode text/JSON deliverables.",
+        help="Упаковать документы и JSON серии (устарело, используйте export --manifest и verify)",
     )
     package.add_argument("path")
     package.add_argument("--episode", required=True)
@@ -3386,30 +3386,30 @@ def build_parser() -> argparse.ArgumentParser:
         action="append",
         default=None,
         dest="includes",
-        help="Include PATH; omit to package all episode text/JSON files.",
+        help="Включить PATH. Если путь не указан, включить все документы и JSON серии",
     )
     package.add_argument(
         "--omit", action="append", default=[], dest="omissions",
-        help="Record PATH or PATH=REASON as deliberately omitted.",
+        help="Отметить намеренно исключённые файлы в виде PATH или PATH=ПРИЧИНА",
     )
 
     verify = commands.add_parser(
         "verify",
-        help="Re-check checksums and manifest of an exported directory or packaged episode.",
+        help="Сверить контрольные суммы и состав экспорта или пакета серии",
     )
     verify.add_argument(
         "path",
-        help="Exported handover directory (without --episode) or project root (with --episode).",
+        help="Каталог экспорта без --episode или корень проекта с --episode",
     )
     verify.add_argument(
         "--episode",
         default=None,
-        help="Verify legacy delivered package 交付/<EP> inside project root.",
+        help="Проверить старый пакет 交付/<EP> в корне проекта",
     )
 
     export = commands.add_parser(
         "export",
-        help="Copy the current creator documents and produced media for handover.",
+        help="Скопировать актуальные авторские документы и готовые медиафайлы для передачи",
     )
     export.add_argument("path")
     export.add_argument("--out", required=True, type=Path)
@@ -3417,7 +3417,7 @@ def build_parser() -> argparse.ArgumentParser:
         "--episode",
         action="append",
         dest="episodes",
-        help="Export only this episode; repeat for several. Default: every episode.",
+        help="Экспортировать только эту серию. Можно повторять. По умолчанию все серии",
     )
     export.add_argument(
         "--no-media",
@@ -3428,12 +3428,12 @@ def build_parser() -> argparse.ArgumentParser:
         "--manifest",
         action=argparse.BooleanOptionalAction,
         default=True,
-        help="Write manifest.json and checksums.sha256 into the export directory (default: enabled).",
+        help="Записать manifest.json и checksums.sha256 в папку экспорта (включено по умолчанию)",
     )
     export.add_argument(
         "--overwrite",
         action="store_true",
-        help="Replace an existing export directory at --out.",
+        help="Заменить существующую папку экспорта по пути --out",
     )
     return parser
 

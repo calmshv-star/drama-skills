@@ -4276,36 +4276,36 @@ def run_batch(
 
 
 def build_parser() -> argparse.ArgumentParser:
-    parser = argparse.ArgumentParser(description="Run confirmed short-drama media jobs.")
+    parser = argparse.ArgumentParser(description="Выполнение подтверждённых заданий по созданию медиафайлов")
     commands = parser.add_subparsers(dest="command", required=True)
-    prepare = commands.add_parser("prepare", help="Validate and preview a media job.")
+    prepare = commands.add_parser("prepare", help="Проверить и показать задание")
     prepare.add_argument("project")
     prepare.add_argument("--job", required=True)
     prepare_batch_cmd = commands.add_parser(
-        "prepare-batch", help="Validate and preview a batch of media jobs."
+        "prepare-batch", help="Проверить и показать пакет заданий"
     )
     prepare_batch_cmd.add_argument("project")
     prepare_batch_cmd.add_argument("--jobs", nargs="+", required=True)
     prepare_batch_cmd.add_argument("--batch-id")
     confirm = commands.add_parser(
-        "confirm", help="Confirm an exact prepared job or prepared batch."
+        "confirm", help="Подтвердить конкретное подготовленное задание или пакет"
     )
     confirm.add_argument("project")
     confirm.add_argument("--job-id")
     confirm.add_argument("--batch-id")
     confirm.add_argument("--confirmation", required=True)
     confirm_batch_cmd = commands.add_parser(
-        "confirm-batch", help="Confirm an exact prepared batch."
+        "confirm-batch", help="Подтвердить конкретный подготовленный пакет"
     )
     confirm_batch_cmd.add_argument("project")
     confirm_batch_cmd.add_argument("--batch-id")
     confirm_batch_cmd.add_argument("--confirmation", required=True)
-    run = commands.add_parser("run", help="Execute a confirmed job through an adapter.")
+    run = commands.add_parser("run", help="Выполнить подтверждённое задание через адаптер")
     run.add_argument("project")
     run.add_argument("--job-id", required=True)
     run.add_argument("--adapter-config", required=True)
     run_batch_cmd = commands.add_parser(
-        "run-batch", help="Execute a confirmed batch of jobs sequentially."
+        "run-batch", help="Последовательно выполнить подтверждённый пакет заданий"
     )
     run_batch_cmd.add_argument("project")
     run_batch_cmd.add_argument("--batch-id")
@@ -4314,18 +4314,18 @@ def build_parser() -> argparse.ArgumentParser:
     run_batch_cmd.add_argument("--continue-on-error", action="store_true")
     collect = commands.add_parser(
         "collect",
-        help="Fetch the result of an already-submitted provider task without paying again.",
+        help="Забрать результат уже отправленного задания без повторной оплаты",
     )
     collect.add_argument("project")
     collect.add_argument("--job-id", required=True)
     collect.add_argument("--adapter-config", required=True)
-    status = commands.add_parser("status", help="Show one media job or batch state.")
+    status = commands.add_parser("status", help="Показать состояние задания или пакета")
     status.add_argument("project")
     status_target = status.add_mutually_exclusive_group(required=True)
     status_target.add_argument("--job-id")
     status_target.add_argument("--batch-id")
     audit = commands.add_parser(
-        "audit", help="Reconcile attempt history and current output bytes."
+        "audit", help="Сопоставить историю попыток с текущим содержимым результата"
     )
     audit.add_argument("project")
     return parser
