@@ -3418,6 +3418,8 @@ def render(
             else []
         )
         layers = _screen_text_layers(cuts, spans)
+        if episode.parent.name == "Серии" and screen_text_route == "remotion":
+            layers = [dict(layer, locale="ru") for layer in layers]
         active_layers = [] if screen_text_route == "off" else layers
         canvas = probe_stream(segments[0]) if cues or active_layers else {}
         if cues:

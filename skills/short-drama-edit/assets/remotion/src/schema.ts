@@ -16,6 +16,7 @@ export type ScreenTextStyle = "caption" | "card" | "system" | "task" | "corner";
 export type Rarity = "传说" | "史诗" | "稀有";
 
 export type ScreenText = {
+  locale?: "ru";
   /** Output-time seconds. */
   start: number;
   end: number;

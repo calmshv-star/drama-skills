@@ -29,7 +29,7 @@ export const CornerChip: React.FC<StyleProps> = ({ text }) => {
                 textShadow: `0 0 ${u * 0.4}px ${COLOURS.alarm}`,
               }}
             >
-              {formatCountdown(secondsLeft(text.countdown, frame / fps))}
+              {formatCountdown(secondsLeft(text.countdown, frame / fps), text.locale)}
             </div>
           )}
         </Frame>

@@ -11,7 +11,18 @@ export const FACES = {
 };
 
 /** Fixed words the panels draw themselves, so their glyphs are loaded too. */
-export const CHROME_TEXT = "【系统提示】【新任务】进度传说史诗稀有·";
+const RU_PANEL = {
+  system: "【Сообщение системы】", task: "【Новое задание】", progress: "Прогресс",
+  rarity: { 传说: "Легендарный", 史诗: "Эпический", 稀有: "Редкий" },
+};
+const ZH_PANEL = {
+  system: "【系统提示】", task: "【新任务】", progress: "进度",
+  rarity: { 传说: "传说", 史诗: "史诗", 稀有: "稀有" },
+};
+export const panelLabels = (locale = "zh") => (locale === "ru" ? RU_PANEL : ZH_PANEL);
+export const CHROME_TEXT = [RU_PANEL, ZH_PANEL]
+  .map(({ system, task, progress, rarity }) => system + task + progress + Object.values(rarity).join(""))
+  .join("·");
 const DIGITS = "0123456789天:/, ";
 
 const EMOJI_GLYPH_RE = /\p{Extended_Pictographic}|\p{Emoji_Presentation}/u;
@@ -92,15 +103,15 @@ export const TIMED_OUT = "timed out";
  * @param {(font: string, text: string) => boolean} check `document.fonts.check`
  */
 export const fontLoadProblem = (plan, outcome, check) => {
-  if (outcome === TIMED_OUT) return `字体在 ${FONT_WAIT_MS / 1000} 秒内没有加载完：${plan.map((p) => p.font).join("、")}`;
-  if (outcome instanceof Error) return `字体加载失败：${outcome.message}`;
+  if (outcome === TIMED_OUT) return `Шрифты не загрузились за ${FONT_WAIT_MS / 1000} с. Проверьте ${plan.map((p) => p.font).join(", ")}`;
+  if (outcome instanceof Error) return `Не удалось загрузить шрифт. ${outcome.message}`;
   const loaded = /** @type {unknown[][]} */ (outcome);
   const undeclared = plan.filter((_, index) => !loaded[index] || loaded[index].length === 0);
   if (undeclared.length) {
-    return `没有声明这些字体（Remotion 工作区的字体包没装？）：${undeclared.map((p) => p.font).join("、")}`;
+    return `Шрифты не объявлены. Проверьте установку пакетов Remotion для ${undeclared.map((p) => p.font).join(", ")}`;
   }
   const pending = plan.filter((p) => !check(p.font, p.text));
-  if (pending.length) return `字体还没就绪：${pending.map((p) => p.font).join("、")}`;
+  if (pending.length) return `Ещё не готовы шрифты ${pending.map((p) => p.font).join(", ")}`;
   return null;
 };
 
@@ -239,12 +250,12 @@ export const sinceTick = (/** @type {number} */ countdown, /** @type {number} */
 const two = (/** @type {number} */ n) => String(n).padStart(2, "0");
 
 /** `4天 23:59:58`, `01:05:00` or `00:42`, by the largest unit still in play. */
-export const formatCountdown = (/** @type {number} */ seconds) => {
+export const formatCountdown = (/** @type {number} */ seconds, locale = "zh") => {
   const days = Math.floor(seconds / 86400);
   const hours = Math.floor((seconds % 86400) / 3600);
   const minutes = Math.floor((seconds % 3600) / 60);
   const rest = seconds % 60;
-  if (days > 0) return `${days}天 ${two(hours)}:${two(minutes)}:${two(rest)}`;
+  if (days > 0) return `${days}${locale === "ru" ? " дн." : "天"} ${two(hours)}:${two(minutes)}:${two(rest)}`;
   if (hours > 0) return `${two(hours)}:${two(minutes)}:${two(rest)}`;
   return `${two(minutes)}:${two(rest)}`;
 };

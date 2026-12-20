@@ -2,6 +2,7 @@ import React from "react";
 import { interpolate, useCurrentFrame, useVideoConfig } from "remotion";
 import { typedLength } from "../rules.mjs";
 import { COLOURS, RARITY, SANS, entrance, rarityOf, unit } from "./tokens";
+import { panelLabels } from "../rules.mjs";
 import { Rarity } from "../schema";
 
 /** Pieces the system-style panels share: frame, header, typewriter, reward rows. */
@@ -124,10 +125,11 @@ export const Typed: React.FC<{ text: string; delay?: number; style?: React.CSSPr
 };
 
 /** A reward row: rarity chip and name in the rarity's colour, flashing as it arrives. */
-export const Reward: React.FC<{ name: string; rarity: Rarity | null; delay: number }> = ({
+export const Reward: React.FC<{ locale?: "ru"; name: string; rarity: Rarity | null; delay: number }> = ({
   name,
   rarity,
   delay,
+  locale,
 }) => {
   const u = useU();
   const frame = useCurrentFrame();
@@ -160,7 +162,7 @@ export const Reward: React.FC<{ name: string; rarity: Rarity | null; delay: numb
           boxShadow: `0 0 ${u * (0.6 + flash)}px ${colour}`,
         }}
       >
-        {label}
+        {panelLabels(locale).rarity[label]}
       </span>
       <span style={{ fontSize: u * 2.7, fontWeight: 900, color: colour, textShadow: `0 0 ${u * (0.5 + 1.5 * flash)}px ${colour}` }}>
         {name}

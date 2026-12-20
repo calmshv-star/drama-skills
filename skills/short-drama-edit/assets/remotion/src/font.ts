@@ -20,7 +20,7 @@ type Plan = { font: string; text: string }[];
  * frame is released only after the ready tree has been committed.
  */
 export const useFaces = (plan: Plan): boolean => {
-  const [handle] = useState(() => delayRender("加载字体"));
+  const [handle] = useState(() => delayRender("Загрузка шрифтов"));
   const [ready, setReady] = useState(false);
   useEffect(() => {
     const loads = Promise.all(plan.map((entry) => document.fonts.load(entry.font, entry.text)));
@@ -57,8 +57,8 @@ export const assertFamilyResolves = (fontFamily: string, sample: string): void =
   };
   if (familyIsMissing(measure, fontFamily, checkable)) {
     throw new Error(
-      `字体 ${fontFamily} 在渲染环境里一个都没有，画面会落到浏览器的默认回退字体。` +
-        "在 Remotion 工作区运行 npm install 装上字体包。",
+      `В среде рендеринга отсутствуют шрифты ${fontFamily}. Браузер заменит их стандартным шрифтом. ` +
+        "Установите пакеты шрифтов командой npm install в рабочем каталоге Remotion.",
     );
   }
   checked.add(fontFamily);

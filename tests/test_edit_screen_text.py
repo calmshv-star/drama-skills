@@ -593,6 +593,19 @@ console.log(JSON.stringify({
             "fractional": "4天 23:59:57",
         })
 
+    def test_russian_panel_labels_and_countdown(self):
+        output = self.run_rules(r"""
+const panel = rules.panelLabels("ru");
+console.log(JSON.stringify([
+  panel.task, panel.system, panel.progress, panel.rarity["史诗"], rules.formatCountdown(86461, "ru"),
+  rules.formatCountdown(86461), rules.panelLabels().task,
+]));
+""")
+        self.assertEqual(output, [
+            "【Новое задание】", "【Сообщение системы】", "Прогресс", "Эпический", "1 дн. 00:01:01",
+            "1天 00:01:01", "【新任务】",
+        ])
+
     def test_every_drawn_character_is_loaded_for_the_face_that_draws_it(self):
         plan = self.run_rules(r"""
 const cues = [{ text: "五天　一百万？" }];

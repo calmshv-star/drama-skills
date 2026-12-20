@@ -1,6 +1,6 @@
 import React from "react";
 import { AbsoluteFill, useCurrentFrame, useVideoConfig } from "remotion";
-import { panelWidth } from "../rules.mjs";
+import { panelLabels, panelWidth } from "../rules.mjs";
 import { Frame, Header, Reward, Typed } from "./chrome";
 import { COLOURS, StyleProps, TOP_U, entrance, exit, glitch, unit } from "./tokens";
 
@@ -23,7 +23,7 @@ export const SystemPanel: React.FC<StyleProps> = ({ text }) => {
     <AbsoluteFill style={{ alignItems: "center", paddingTop: u * TOP_U.system, opacity: leaving * jitter.opacity }}>
       <div style={{ transform: `translate(${jitter.dx}px, ${(1 - leaving) * -u * 2}px) scale(${0.9 + 0.1 * shown})` }}>
         <Frame colour={COLOURS.system} width={panelWidth(width, height, 0.82, 0.72)}>
-          <Header text="【系统提示】" colour={COLOURS.system} />
+          <Header text={panelLabels(text.locale).system} colour={COLOURS.system} />
           <Typed
             text={status.text}
             delay={TYPE_DELAY}
@@ -36,7 +36,7 @@ export const SystemPanel: React.FC<StyleProps> = ({ text }) => {
             }}
           />
           {rewards.map((item, index) => (
-            <Reward key={index} name={item.text} rarity={item.rarity} delay={rewardsFrom + index * 0.28} />
+            <Reward locale={text.locale} key={index} name={item.text} rarity={item.rarity} delay={rewardsFrom + index * 0.28} />
           ))}
         </Frame>
       </div>
