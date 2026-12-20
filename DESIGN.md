@@ -1,168 +1,136 @@
-# Short Drama Creator Workspace Design
+# Дизайн студии коротких сериалов
 
-## Status
+## Статус
 
-- **Status:** Active
-- **Primary surface:** `short-drama dashboard` (invoked with your agent host prefix, e.g. `/short-drama dashboard` in Claude Code / Antigravity or `$short-drama dashboard` in Codex)
-- **Audience:** writers, directors, and independent short-drama creators
+- **Статус** — действует.
+- **Основной интерфейс** — `short-drama dashboard` с префиксом используемой среды, например `/short-drama dashboard` в Claude Code и Antigravity или `$short-drama dashboard` в Codex.
+- **Аудитория** — сценаристы, режиссёры и независимые авторы коротких сериалов.
 
-## Product principle
+## Принцип работы
 
-Creators move between series and episode stage views inside one local workspace:
+В одной локальной студии автор переходит от общего вида сериала к этапам работы над каждой серией и обратно.
 
 ```text
-#topbar   场 · 项目切换 · 分集切换（上一集 / EP001 / 下一集） · 全局搜索（⌘K） · 亮暗主题
-#stagebar 概况 · 剧本 · 设定 · 分镜 · 提示词 · 成片 · 审查
-#view     当前阶段画布（分镜阶段右侧停靠 #inspector 单镜详情抽屉）
+#topbar   Логотип · Выбор проекта · Выбор серии (предыдущая / EP001 / следующая) · Общий поиск (⌘K) · Светлая и тёмная темы
+#stagebar Обзор · Сценарий · Визуал · Раскадровка · Промпты · Видео · Проверка
+#view     Рабочая область этапа (в раскадровке справа закреплена панель #inspector с подробностями кадра)
 ```
 
-The series overview (`#/`) leads into episode stage views (`#/EP001` and
-`#/EP001/{script,settings,board,prompts,film,review}`), while `#/files` serves as a secondary
-all-files browser grouped by `全剧` and episode. Structured views are read-only; `编辑原文` opens
-`#/edit?path=…&at=…` on the owning Markdown document and jumps to the relevant section. Runtime
-records and integrity evidence stay outside product navigation.
+Из обзора сериала (`#/`) можно перейти к видам отдельной серии (`#/EP001` и `#/EP001/{script,settings,board,prompts,film,review}`). В дополнительном разделе `#/files` файлы сгруппированы по разделу `Сериал` и отдельным сериям. Структурированные представления доступны только для чтения. Кнопка `Править` открывает соответствующий Markdown-документ по адресу `#/edit?path=…&at=…` и переносит в нужный раздел. Журналы выполнения и данные проверки целостности остаются за пределами навигации студии.
 
-## Goals
+## Цели
 
-- Answer within ten seconds: which project, which episode, current stage, next action.
-- Organize work by series, episode, creative stage, scene, character, and shot instead of raw files.
-- Let creators read and edit story content without understanding its storage format.
-- Keep save semantics explicit: saving persists the current Markdown and does not launch production.
-- Explain problems in terms of audience or production impact.
-- Hand off writing, generation, rendering, review, and export steps with copyable assistant prompts.
+- За десять секунд автор должен понять, какой проект и какая серия открыты, на каком этапе работа и что делать дальше.
+- Строить работу вокруг сериала, серии, творческого этапа, сцены, персонажа и кадра. Файлы остаются вспомогательным способом навигации.
+- Давать авторам возможность читать и править историю без знания формата хранения.
+- Ясно показывать, что сохранение записывает текущий Markdown и не запускает производство.
+- Объяснять проблемы через их влияние на зрителя или производство.
+- Предлагать готовые запросы для ассистента, которые можно скопировать для написания текста, генерации, рендера, проверки и экспорта.
 
-## Information architecture
+## Структура интерфейса
 
 ```text
-短剧创作台（Dashboard v2）
-├── 顶栏 #topbar：品牌回首页（#/） · 项目面包屑/切换 · 分集菜单与前后集切换 · 搜索面板（#palette） · 主题切换
-├── 阶段栏 #stagebar（分集内常驻横排 7 个标签）
-│   └── 概况 · 剧本 · 设定 · 分镜 · 提示词 · 成片 · 审查
-├── 主画布 #view
-│   ├── 全剧总览（#/）：项目状态与 4 项指标 · 下一步待办（最多 3 条） · 8 格分集进度矩阵 · 节奏目标 · 人物卡 · 项目文件入口
-│   ├── 本集阶段视图（#/EP001/…）：纸面剧本、视觉设定卡、分镜节奏条与卡片/表格、可复制提示词、9:16 成片与五轨剪辑时间线、分级审查卡
-│   └── 次级页面：全部文件目录（#/files） · 原文阅读（#/file?path=…） · 原文编辑（#/edit?path=…&at=…）
-└── 镜头抽屉 #inspector：在分镜视图右侧查看起始帧、成片片段、台词、出场设定、提示词与关联审查意见
+Студия коротких сериалов (Dashboard v2)
+├── Верхняя панель #topbar — логотип ведёт на главную (#/) · путь к проекту и его выбор · меню серий и переход к соседним сериям · поиск (#palette) · тема
+├── Панель этапов #stagebar (внутри серии постоянно виден ряд из 7 вкладок)
+│   └── Обзор · Сценарий · Визуал · Раскадровка · Промпты · Видео · Проверка
+├── Рабочая область #view
+│   ├── Обзор сериала (#/) — статус проекта и 4 показателя · до 3 следующих задач · таблица готовности серий по 8 этапам · параметры ритма · карточки персонажей · файлы проекта
+│   ├── Виды этапов серии (#/EP001/…) — сценарий на листе · карточки визуальных настроек · шкала ритма и карточки или таблица раскадровки · промпты для копирования · видео 9:16 и монтажная шкала с пятью дорожками · карточки замечаний по важности
+│   └── Дополнительные страницы — все файлы (#/files) · чтение исходника (#/file?path=…) · правка исходника (#/edit?path=…&at=…)
+└── Панель кадра #inspector — справа от раскадровки видны первый кадр, готовый фрагмент, реплики, визуальные настройки объектов в кадре, промпты и связанные замечания
 ```
 
-Episode navigation lives in the horizontal `#topbar` + `#stagebar` chrome rather than a permanent
-left file tree, keeping full horizontal width for scripts, storyboards, timelines, and drawers.
-Hash routes support browser history, deep links to a specific asset/shot/finding, and bookmarks.
+Для навигации по сериям служат горизонтальные панели `#topbar` и `#stagebar`. Постоянного дерева файлов слева нет, поэтому сценариям, раскадровкам, временным шкалам и выдвижным панелям доступна вся ширина экрана. Маршруты после символа `#` поддерживают историю браузера, прямые ссылки на конкретный материал, кадр или замечание, а также закладки.
 
-### Creator-facing progress and next actions
+### Готовность и следующие действия для автора
 
-For modern creator-first projects, series status badges derive four plain-Chinese states directly
-from episode progress and review findings (`创作中`、`需要修改`、`待你确认`、`可以导出`); `已采用`
-and `需要更新` remain as legacy lifecycle compatibility fallbacks for older projects with tracked
-artifact/lifecycle records. Episode progress is inferred directly from the five authoring
-documents, post-production outputs, and review findings across **8 progress pips**:
+В проектах современного формата статус сериала определяется готовностью серий и результатами проверки. В русском интерфейсе предусмотрены четыре понятные подписи — `В работе`, `Нужны правки`, `Ждёт подтверждения`, `Можно экспортировать`. Для совместимости со старыми проектами, где отслеживаются состояния материалов и их жизненный цикл, сохранены запасные статусы `Принято` и `Нужно обновить`. Готовность серии определяется по пяти авторским документам, результатам постпроизводства и замечаниям проверки. Её показывают **восемь индикаторов**.
 
-`剧本 · 设定 · 分镜 · 图片词 · 视频词 · 剪辑 · 成片 · 审查`
+`Сценарий · Визуал · Раскадровка · Промпт фото · Промпт видео · Монтаж · Видео · Проверка`
 
-Each episode's `nextFor()` action names the concrete next task instead of abstract readiness states:
+Функция `nextFor()` указывает для каждой серии конкретную следующую задачу.
 
-- `未开始`（五份创作文档均未建立时在进度表弱化显示）
-- `处理 N 条必须改的审查意见`（存在 `必须改` 审查项时最高优先）
-- `写剧本` / `写视觉设定` / `写分镜` / `写图片提示词` / `写视频提示词`（按缺口顺序推进；已有视频提示词、剪辑单或成片时不再回头催补图片提示词）
-- `出片后写剪辑单` / `按剪辑单渲染成片` / `审查这一集`
-- `可以导出`（五份文档、剪辑单、成片与通过且无阻塞的审查齐全；旧版目录回退为 `旧版格式，按原文阅读`）
+- `Не начата` отображается приглушённым цветом в таблице готовности, пока нет ни одного из пяти авторских документов.
+- `Обязательные правки · N` получают наивысший приоритет, пока есть замечания с пометкой `Обязательно`.
+- `Написать сценарий` / `Описать визуальные настройки` / `Сделать раскадровку` / `Подготовить промпты изображений` / `Подготовить промпты видео` предлагаются по порядку, если соответствующих документов ещё нет. Когда есть промпты видео, монтажный лист или готовое видео, к промптам изображений уже не возвращаются.
+- `Составить монтажный лист после генерации` / `Собрать видео по монтажному листу` / `Проверить серию`.
+- `Можно экспортировать` появляется, когда готовы все пять документов, монтажный лист и видео, а проверка пройдена без блокирующих замечаний. Для каталогов старого формата показывается `Открыть исходники` с пояснением, что доступны только исходные файлы.
 
-Actions that need writing, image/video generation, rendering, review, or export provide a
-`复制给助手` button so creators confirm and execute them in conversation.
+Если действие требует написать текст, сгенерировать изображение или видео, запустить рендер, провести проверку или выполнить экспорт, кнопка `Для ассистента` копирует запрос. Автор подтверждает и запускает действие в чате.
 
-## Interaction rules
+## Правила взаимодействия
 
-### Save
+### Сохранение
 
-- Save persists the current edit (`Cmd/Ctrl+S` or button).
-- The interface shows saved, saving, unsaved, and conflict states in plain language.
-- Save does not confirm or launch external production.
+- Кнопка сохранения или `Cmd/Ctrl+S` записывает текущую правку.
+- Интерфейс простым языком сообщает о сохранении, завершении записи, несохранённых изменениях и конфликте версий.
+- Сохранение не подтверждает и не запускает внешнее производство.
 
-### Revise or continue
+### Правка и продолжение работы
 
-- Structured stage views stay read-only; `编辑原文` opens the owning Markdown file at the matching heading or ID.
-- Requests to write, revise, review, render, or export copy a clear Chinese instruction to send in conversation.
+- Структурированные виды этапов доступны только для чтения. Кнопка `Править` открывает соответствующий Markdown-файл на нужном заголовке или ID.
+- Для написания, правки, проверки, рендера или экспорта можно скопировать понятное указание на русском языке и отправить в чат.
 
-### Problems
+### Проблемы
 
-Review finding cards (`必须改` / `建议改` / `可以更好`) present:
+Карточки замечаний (`Обязательно` / `Рекомендуем` / `Идея`) показывают четыре элемента.
 
-1. where it happens (`在哪`, linked to the scene, asset, or shot);
-2. what is visible and why it hurts audience or production continuity (`看到了什么` / `为什么要改`);
-3. the concrete target change (`改成什么样`);
-4. a direct action (`复制修改请求`, alongside stage-level `编辑原文`).
+1. Место проблемы (`Где` со ссылкой на сцену, материал или кадр).
+2. Наблюдаемый признак и его влияние на восприятие зрителя или непрерывность действия при производстве (`Проблема` / `Влияние`).
+3. Конкретный результат, которого нужно добиться (`Правка`).
+4. Прямое действие (`Копировать запрос на правку` в дополнение к кнопке `Править` на уровне этапа).
 
-Do not display internal severity tokens, reviewer identities, storage paths, hashes, or protocol states.
+Не показывайте внутренние коды важности, сведения о личности рецензента, пути хранения, хеши или состояния протокола.
 
-## Visual language
+## Визуальный язык
 
-- Use the shared ZenStory tokens (`tokens.css`): warm paper (`#faf5ea` / `#fdfbf5` / `#f2ebdc`) with navy ink
-  (`#081431`) in light mode, deep navy surfaces (`#081431` / `#0d1a3a` / `#15254d`) with cream text (`#f7edd8`)
-  in dark mode, and cyan (`#0891b2` / `#22d3ee`) for focus rings and current stage/selection.
-- Use the signal vermilion (`#c2412b` / `#e5694c`) for next-step callouts and danger (`#b3302a` / `#ec7a70`) for
-  `必须改` items; keep success, warning, and danger colors paired with words and icons.
-- System sans-serif for controls, a readable local serif stack for screenplay paper, monospace for
-  episode/scene/shot IDs, and `tabular-nums` for durations and counts.
-- Use the sticky stage header, paper-like screenplay sheet, framing thumbnails, and rhythm/timeline
-  strips as the defining visual motifs.
-- Avoid metric-card walls, decorative gradients, and code-editor styling.
+- Используйте общие переменные ZenStory (`tokens.css`). В светлой теме сочетаются тёплые оттенки бумаги (`#faf5ea` / `#fdfbf5` / `#f2ebdc`) с тёмно-синими чернилами (`#081431`). В тёмной теме — насыщенные тёмно-синие поверхности (`#081431` / `#0d1a3a` / `#15254d`) с кремовым текстом (`#f7edd8`). Для рамок фокуса, текущего этапа и выделения используйте бирюзовый (`#0891b2` / `#22d3ee`).
+- Следующие действия выделяйте киноварным (`#c2412b` / `#e5694c`), замечания `Обязательно` — красным цветом опасности (`#b3302a` / `#ec7a70`). Цвета успеха, предупреждения и опасности всегда сопровождайте словами и значками.
+- Для элементов управления используйте системный шрифт без засечек, для листа сценария — набор хорошо читаемых локальных шрифтов с засечками, для ID серий, сцен и кадров — моноширинный шрифт. Для длительностей и счётчиков задайте `tabular-nums`.
+- Основные зрительные ориентиры — закреплённая панель этапов, бумажный лист сценария, миниатюры композиции кадров, шкалы ритма и времени.
+- Избегайте нагромождения карточек с цифрами, декоративных градиентов и стилизации под редактор кода.
 
-## Accessibility and responsive behavior
+## Доступность и адаптивность
 
-- Native buttons, labels, headings, ARIA tab/dialog semantics, and live status regions.
-- Visible keyboard focus plus `Cmd/Ctrl+S` save, `⌘K` / `/` search palette, `←/→` or `j/k` shot
-  drawer stepping, and `Esc` dismissal.
-- No state depends on color alone: stage dots, progress pips, rhythm checks, and review severities
-  pair icons and text labels with color.
-- Desktop uses the sticky `#topbar` + `#stagebar` header above a full-width `#view` canvas, with
-  contextual rails where helpful (scene/speaker rails in `剧本`, sticky right `#inspector` drawer
-  in `分镜`, sticky 9:16 player beside the five-track timeline in `成片`).
-- Narrow viewports (`<=1280px` / `<=900px` / `<=760px`) progressively stack multi-column views,
-  collapse the 8-column episode matrix into `.ep-cards`, convert `#inspector` into a full-width
-  overlay sheet, keep `#stagebar` horizontally scrollable (`44px` tab bar height at `<=760px`),
-  and size controls compactly (`28px` `.btn.sm` / `.step-btn` / `.seg` items, `32px` `.btn`, `34px` `.icon-btn`).
-- Honor `prefers-reduced-motion`.
+- Используйте стандартные кнопки, подписи и заголовки, семантику ARIA для вкладок и диалогов, а также области с озвучиванием обновлений статуса.
+- Фокус при работе с клавиатурой должен быть видимым. `Cmd/Ctrl+S` сохраняет, `⌘K` или `/` открывает поиск, `←/→` или `j/k` переключает кадры на боковой панели, `Esc` закрывает панель.
+- Не передавайте состояние одним лишь цветом. Сочетайте цвет со значками и текстом для отметок этапов, индикаторов готовности, проверок ритма и важности замечаний.
+- На компьютере закрепите `#topbar` и `#stagebar` над областью `#view` во всю ширину. Где полезно, добавьте контекстные панели. В разделе `Сценарий` это списки сцен и говорящих, в разделе `Раскадровка` — закреплённая справа панель `#inspector`, в разделе `Видео` — закреплённый плеер 9:16 рядом с временной шкалой на пять дорожек.
+- На узких экранах (`<=1280px` / `<=900px` / `<=760px`) постепенно выстраивайте колонки друг под другом, заменяйте таблицу серий из восьми столбцов карточками `.ep-cards` и разворачивайте `#inspector` поверх содержимого во всю ширину. Оставляйте горизонтальную прокрутку `#stagebar` (высота ряда вкладок `44px` при `<=760px`). Уменьшайте высоту элементов `.btn.sm` / `.step-btn` / `.seg` до `28px`, `.btn` до `32px` и `.icon-btn` до `34px`.
+- Учитывайте `prefers-reduced-motion`.
 
-## Creator-visible files
+## Файлы, доступные автору
 
-The core authoring handoff is:
+Основной комплект материалов для передачи между этапами устроен так.
 
 ```text
-项目/
-├── 输入/
-├── 剧集/
+Проект/
+├── Входные материалы/
+├── Серии/
 │   └── EP001/
-│       ├── 剧本.md
-│       ├── 视觉设定.md
-│       ├── 分镜.md
-│       ├── 图片提示词.md
-│       ├── 视频提示词.md
-│       └── 剪辑单.md
-├── 审查/
-│   └── EP001-审查.md
-└── 交付/
+│       ├── Сценарий.md
+│       ├── Визуальные настройки.md
+│       ├── Раскадровка.md
+│       ├── Промпты изображений.md
+│       ├── Промпты видео.md
+│       └── Монтажный лист.md
+├── Проверка/
+│   └── EP001-Проверка.md
+└── Экспорт/
 ```
 
-Each episode stage view parses its owning Markdown document (`剧本.md`, `视觉设定.md`, `分镜.md`,
-`图片提示词.md` + `视频提示词.md`, `剪辑单.md`, and `审查/EP001-审查.md`) alongside generated
-keyframes, clips, audio, and rendered film media, while `#/files` lists all creator-visible project
-and episode files by purpose without creating a second source of truth.
+Каждый вид этапа серии разбирает соответствующий документ Markdown (`Сценарий.md`, `Визуальные настройки.md`, `Раскадровка.md`, `Промпты изображений.md` и `Промпты видео.md`, `Монтажный лист.md`, `Проверка/EP001-Проверка.md`) вместе со сгенерированными ключевыми кадрами, клипами, звуком и итоговым видео. Страница `#/files` перечисляет доступные автору файлы проекта и серий по назначению, не создавая второго источника данных.
 
-## Implementation constraints
+## Ограничения реализации
 
-- Python standard-library server and vanilla HTML/CSS/JS; no new dependency.
-- Loopback-only session, Host/Origin validation, path containment, symlink refusal,
-  atomic save, and concurrent-edit protection remain mandatory.
-- Never inject project HTML into the DOM.
-- The browser submits creator actions and content identifiers; it does not submit hashes,
-  manifests, or arbitrary output paths.
-- Every server action needs unit and HTTP coverage.
-- Every visual change needs desktop and narrow-layout inspection.
+- Сервер на стандартной библиотеке Python и обычные HTML/CSS/JS без новых зависимостей.
+- Обязательны доступ только через петлевой интерфейс, проверки Host/Origin, ограничение путей пределами разрешённого каталога, запрет символических ссылок, атомарное сохранение и защита от одновременных правок.
+- Никогда не вставляйте HTML из проекта в DOM.
+- Браузер передаёт действия автора и идентификаторы содержимого. Он не передаёт хеши, манифесты и произвольные пути для записи результатов.
+- Каждое серверное действие проверяйте модульными тестами и по HTTP.
+- Каждое визуальное изменение проверяйте на широком экране компьютера и в узкой вёрстке.
 
-## Maintaining the workspace
+## Сопровождение студии
 
-Routes and stage views are defined in `skills/short-drama/assets/dashboard/app.js`; read-only
-document parsing lives in that skill's `scripts/creator_views.py` and `scripts/dashboard_server.py`. Keep structured views aligned with
-the owning document parsers and save through the existing version-checked Markdown path.
-See the [stage-view decision](.agents/notes/implemented/feature/2026-09-27-dashboard-v2-stage-views.md)
-for the accepted architecture and tradeoffs.
+Маршруты и виды этапов определены в `skills/short-drama/assets/dashboard/app.js`. Документы для отображения в режиме чтения разбирают `scripts/creator_views.py` и `scripts/dashboard_server.py` этого же навыка. Согласуйте структурированные виды с разбором соответствующих документов. Сохраняйте Markdown через существующий механизм с проверкой версии. Принятая архитектура и её компромиссы описаны в [записи о видах этапов](.agents/notes/implemented/feature/2026-09-27-dashboard-v2-stage-views.md).
