@@ -191,7 +191,11 @@ def _ru_option(match: re.Match[str]) -> str:
 
 
 def _ru_reference(value: str) -> str:
+    value = re.sub(r"^нет\s*\(видео по тексту\)$", "无（文生视频）", value, flags=re.I)
+    value = re.sub(r"^нет\s*(?=\(Нужен референс)", "无", value, flags=re.I)
     value = _RU_SUBFIELD.sub(_ru_option, value)
+    value = re.sub(r"[ \t]*·锁定词：", "· 锁定词：", value)
+    value = re.sub(r"\s*；画外：", "；画外：", value)
     value = re.sub(r"（([^（）()]*)\)", r"（\1）", value)
     value = re.sub(r"(用途|镜头)：([^；）]+)", lambda m: m[1] + "：" + _RU_ROLES.get(m[2], m[2]), value)
     value = value.replace("«", "《").replace("»", "》")

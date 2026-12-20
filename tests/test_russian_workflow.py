@@ -97,3 +97,34 @@ class RussianWorkflowTests(unittest.TestCase):
             self.assertIn("Серии/EP001/Раскадровка.md", parsed["docs"].values())
             self.assertTrue(parsed["media"]["film"])
             self.assertTrue(store.series(project_id)["episodes"][0]["has"]["film"])
+
+    def test_book_and_episode_headings(self) -> None:
+        novel = load("short-drama-novel-analyze", "novel_index")
+        headings, _ = novel.find_heading_lines(
+            ["## Глава 1. Ветер", "Я перечитываю главу 2.", "Глава II — Письмо", "Глава 3–5"]
+        )
+        self.assertEqual([(h["unit"], h["number"]) for h in headings], [("Глава", 1), ("Глава", 2)])
+        intake = load("short-drama-develop", "episode_intake")
+        self.assertEqual(intake._heading_number_from_text("## Серия 5. Волна"), 5)
+        self.assertIsNone(intake._heading_number_from_text("Серии 2–5"))
+        self.assertIsNone(intake._heading_number_from_text("Эпизод 3-SC002"))
+
+    def test_reference_and_lock_contracts(self) -> None:
+        checker = load("short-drama", "creator_markdown_check")
+        for slot, location, parser, role in (
+            ("PLAN-HALL", "IMG-HALL", checker.PLAN_RE, "空间布局"),
+            ("REF-LOOK", "Входные материалы/лицо.png", checker.REF_RE, "外貌"),
+        ):
+            purpose = "пространство" if slot.startswith("PLAN") else "внешность"
+            text = (f"- Референсы: {slot} (Порядок: 1) · {location}«Образец» "
+                    f"(Назначение: {purpose}; Задаёт: цвет; Не задаёт: поза)")
+            doc = checker.ru_document(text, "Раскадровка.md")
+            ref = checker.canonical_slot_punctuation(doc.split("：", 1)[1])
+            parsed = parser.fullmatch(ref)
+            self.assertIsNotNone(parsed)
+            self.assertIn(role, parsed.groups())
+        lock = checker.ru_document(
+            "- Фиксация детали: LOCK-SUIT«Костюм» (Кадры: при появлении; "
+            "Промпты изображений: IMG-SUIT) · Фраза: жёлтая ветровка", "Визуальные настройки.md"
+        )
+        self.assertIsNotNone(checker.LOCK_RE.fullmatch(lock))

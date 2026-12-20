@@ -42,7 +42,7 @@ CHINESE_NUMERALS = "零〇一二三四五六七八九十百千两"
 # but a book that uses 章 for chapters may also use 节 for subsections inside
 # them. Matching every unit at once turns those subsections into chapters, so
 # the unit is captured here and a single dominant unit is chosen below.
-CHAPTER_UNITS = ("章", "Chapter", "回", "集", "话", "話", "幕", "节")
+CHAPTER_UNITS = ("章", "Chapter", "Глава", "回", "集", "话", "話", "幕", "节")
 _EN_CARDINAL_WORD = (
     r"(?:zero|one|two|three|four|five|six|seven|eight|nine|ten|"
     r"eleven|twelve|thirteen|fourteen|fifteen|sixteen|seventeen|eighteen|nineteen|"
@@ -58,15 +58,15 @@ CHAPTER_RE = re.compile(
     r"第\s*(?P<zh_num>[0-9]+|["
     + CHINESE_NUMERALS
     + r"]+)\s*(?P<zh_unit>["
-    + "".join(unit for unit in CHAPTER_UNITS if unit != "Chapter")
+    + "".join(unit for unit in CHAPTER_UNITS if len(unit) == 1)
     + r"])[ \t　]*(?P<zh_title>.*?)"
-    r"|(?P<en_unit>(?i:Chapter))[ \t　]+"
+    r"|(?P<en_unit>(?i:Chapter|Глава))[ \t　]+"
     r"(?P<en_num>[0-9]+|"
     + _EN_WORD_NUMBER_RE
     + r"|"
     + _ROMAN_NUMBER_RE
     + r")"
-    r"(?![ \t　]*[-–—][ \t　]*(?:(?i:Chapter)[ \t　]+)?[0-9]+)"
+    r"(?![ \t　]*[-–—][ \t　]*(?:(?i:Chapter|Глава)[ \t　]+)?[0-9]+)"
     r"(?!(?<=[A-Za-z])-[A-Za-z])"
     r"(?=$|[ \t　]*"
     + _EN_CHAPTER_SEP
@@ -333,7 +333,7 @@ def find_heading_lines(lines: list[str]) -> tuple[list[dict[str, Any]], int]:
             continue
         if match.group("en_unit") is not None:
             number = parse_chapter_number(match.group("en_num"))
-            unit = "Chapter"
+            unit = "Глава" if match["en_unit"].casefold() == "глава" else "Chapter"
             title = (match.group("en_title") or "").strip()
         else:
             number = chinese_to_int(match.group("zh_num"))
@@ -666,7 +666,7 @@ def build_index(
         ]
         if coarser:
             def _unit_label(name: str) -> str:
-                return "Chapter N" if name == "Chapter" else f"第N{name}"
+                return f"{name} N" if name in {"Глава", "Chapter"} else f"第N{name}"
 
             warnings.append(
                 "chapters were indexed as {} while coarser headings were skipped: {}"
