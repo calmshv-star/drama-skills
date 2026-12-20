@@ -144,6 +144,6 @@ python3 skills/short-drama-write/scripts/duration_estimate.py "examples/ru/Се�
 
 ## Авторы и лицензия
 
-Русская адаптация [Drama Skills](https://github.com/zenstory-ai/drama-skills) распространяется по [лицензии MIT](LICENSE). Спасибо сообществу [Linux.do](https://linux.do). Оригинальные [релизы](https://github.com/zenstory-ai/drama-skills/releases) и [публикации ClawHub](.clawhub/publish.json) относятся к исходному проекту. Для русской версии используйте установку из этого репозитория.
+Русская адаптация [Drama Skills](https://github.com/zenstory-ai/drama-skills) распространяется по [лицензии MIT](LICENSE). Доступен [перевод лицензии](LICENSE.ru.md). Спасибо сообществу [Linux.do](https://linux.do). Оригинальные [релизы](https://github.com/zenstory-ai/drama-skills/releases) и [публикации ClawHub](.clawhub/publish.json) относятся к исходному проекту. Для русской версии используйте установку из этого репозитория.
 
 Другие проекты [ZenStory AI](https://github.com/zenstory-ai) — [создание прозы](https://github.com/zenstory-ai/oh-story-claudecode), [адаптация в игры](https://github.com/zenstory-ai/novel-to-game), [видеопересказы](https://github.com/zenstory-ai/video-recap-skills), [плагин DeepSeek Harness](https://github.com/zenstory-ai/oh-story-dsh) и [веб-редактор](https://github.com/zenstory-ai/zenstory).
