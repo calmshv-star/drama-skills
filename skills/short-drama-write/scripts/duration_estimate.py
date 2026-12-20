@@ -157,6 +157,7 @@ _RU_OPTIONS = {
     "За кадром": "画外",
     "Причина": "理由",
     "Нужен референс": "待补参考图",
+    "Состояние": "核验状态",
     "Персонаж": "角色"
 }
 _RU_ROLES = {
@@ -170,6 +171,7 @@ _RU_ROLES = {
     "первый кадр": "起始帧",
     "последний кадр": "结束帧",
     "стиль": "风格",
+    "тембр": "音色",
     "при появлении": "入画",
     "вся серия": "全集"
 }
@@ -206,7 +208,7 @@ def _ru_reference(value: str) -> str:
     value = re.sub(r"[ \t]*·锁定词：", "· 锁定词：", value)
     value = re.sub(r"\s*；画外：", "；画外：", value)
     value = re.sub(r"（([^（）()]*)\)", r"（\1）", value)
-    value = re.sub(r"(用途|镜头)：([^；）]+)", lambda m: m[1] + "：" + _RU_ROLES.get(m[2], m[2]), value)
+    value = re.sub(r"(用途|镜头)：([^；）]+)", lambda m: m[1] + "：" + _RU_ROLES.get(m[2].strip().casefold(), m[2]), value)
     value = value.replace("«", "《").replace("»", "》")
     value = re.sub(r"《视觉设定\.md》\s*·\s*", "《视觉设定.md》·", value)
     value = re.sub(r"([」》])\s+（", r"\1（", value)
@@ -271,6 +273,8 @@ def _ru_line(line: str, *, script: bool) -> str:
     if label in {"参考", "输入参考图", "出场设定", "图片提示词项", "参考音频", "提示词名称",
                  "生成方式", "声音", "运镜", "环境声", "字幕", "配乐", "配音", "连戏锁"}:
         value = _RU_VALUES.get(value.casefold(), value)
+    if label == "声音参考":
+        value = re.sub(r"\s+（用途：", "（用途：", _ru_reference(value))
     if label == "出场设定":
         value = value.replace("«Визуальные настройки.md»", "《视觉设定.md》")
         value = _RU_ITEM.sub(lambda m: _RU_HEADINGS[m[1]] + "「" + m[2] + "」", value)

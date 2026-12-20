@@ -127,6 +127,40 @@ class RussianWorkflowTests(unittest.TestCase):
         self.assertIsNone(intake._heading_number_from_text("Серии 2–5"))
         self.assertIsNone(intake._heading_number_from_text("Эпизод 3-SC002"))
 
+    def test_voice_reference_and_capitalized_frame_role(self) -> None:
+        checker = load("short-drama", "creator_markdown_check")
+        with tempfile.TemporaryDirectory() as work:
+            root = Path(work)
+            media = root / "Входные материалы"
+            media.mkdir()
+            (media / "голос.wav").write_bytes(b"fixture")
+            (media / "план.png").write_bytes(b"fixture")
+            folder = root / "Серии/EP001"
+            folder.mkdir(parents=True)
+            for path in EPISODE.glob("*.md"):
+                data = path.read_text(encoding="utf-8")
+                if path.name == "Визуальные настройки.md":
+                    data = data.replace(
+                        "чуть хриплый.", "чуть хриплый.\n- Референс голоса: Входные материалы/голос.wav "
+                        "(Назначение: тембр; Задаёт: высота голоса; Не задаёт: эмоция; Состояние: проверено)",
+                    )
+                elif path.name == "Промпты видео.md":
+                    data = data.replace(
+                        "Референсы: нет", "Референсы: нет\n- Аудиореференс: REF-VOICE-01 (Порядок: 1) · "
+                        "Входные материалы/голос.wav«Озвучка» (Назначение: тембр; Персонаж: Лада; "
+                        "Задаёт: тембр; Не задаёт: актёрская игра)",
+                    )
+                elif path.name == "Раскадровка.md":
+                    data = data.replace(
+                        "Референсы: нет", "Референсы: REF-PLANE (Порядок: 1) · "
+                        "Входные материалы/план.png«Старт» (Назначение: Первый кадр; "
+                        "Задаёт: лицо; Не задаёт: жест)",
+                    )
+                (folder / path.name).write_text(data, encoding="utf-8")
+            self.assertEqual(checker.validate_episode(folder), [])
+            (media / "голос.wav").unlink()
+            self.assertTrue(any("голос.wav" in error for error in checker.validate_episode(folder)))
+
     def test_reference_and_lock_contracts(self) -> None:
         checker = load("short-drama", "creator_markdown_check")
         for slot, location, parser, role in (
