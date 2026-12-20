@@ -200,6 +200,8 @@ def _ru_reference(value: str) -> str:
     value = re.sub(r"^нет\s*\(видео по тексту\)$", "无（文生视频）", value, flags=re.I)
     value = re.sub(r"^нет\s*(?=\(Нужен референс)", "无", value, flags=re.I)
     value = _RU_SUBFIELD.sub(_ru_option, value)
+    value = re.sub(r"\s+（理由：", "（理由：", value)
+    value = re.sub(r"(?<=[）)])\.$", "", value)
     value = re.sub(r"[ \t]*·锁定词：", "· 锁定词：", value)
     value = re.sub(r"\s*；画外：", "；画外：", value)
     value = re.sub(r"（([^（）()]*)\)", r"（\1）", value)
@@ -207,7 +209,7 @@ def _ru_reference(value: str) -> str:
     value = value.replace("«", "《").replace("»", "》")
     value = re.sub(r"《视觉设定\.md》\s*·\s*", "《视觉设定.md》·", value)
     value = re.sub(r"([」》])\s+（", r"\1（", value)
-    return re.sub(r"）[;；]\s*(?=人物|造型|道具|地点)", "）；", value)
+    return re.sub(r"）[;；]\s*(?=人物|造型|道具|地点|IMG-)", "）；", value)
 
 
 _RU_STYLES = {

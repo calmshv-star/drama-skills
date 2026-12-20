@@ -174,6 +174,27 @@ class RussianWorkflowTests(unittest.TestCase):
             (media / "голос.wav").unlink()
             self.assertTrue(any("голос.wav" in error for error in checker.validate_episode(folder)))
 
+    def test_omissions_and_multiple_image_entries(self) -> None:
+        checker = load("short-drama", "creator_markdown_check")
+        with tempfile.TemporaryDirectory() as work:
+            folder = Path(work) / "Серии/EP001"
+            folder.mkdir(parents=True)
+            for path in EPISODE.glob("*.md"):
+                data = path.read_text(encoding="utf-8")
+                if path.name == "Сценарий.md":
+                    data += "\n## EP001-SC002 ИНТ · Комната · День\n\nЛада подходит к окну.\n"
+                elif path.name == "Промпты изображений.md":
+                    data += data.split("\n", 1)[1].replace("IMG-PLANE", "IMG-SHEET").replace("Самолётик", "Лада")
+                elif path.name == "Раскадровка.md":
+                    data = data.replace("## SHOT-", "- Пропущенные сцены: EP001-SC002 (Причина: пауза)\n\n## SHOT-")
+                    data = data.replace(
+                        "Промпты изображений: нет",
+                        "Промпты изображений: IMG-PLANE«Самолётик» (Задаёт: цвет крыльев); "
+                        "IMG-SHEET«Лада» (Задаёт: внешность).",
+                    )
+                (folder / path.name).write_text(data, encoding="utf-8")
+            self.assertEqual(checker.validate_episode(folder), [])
+
     def test_reference_and_lock_contracts(self) -> None:
         checker = load("short-drama", "creator_markdown_check")
         for slot, location, parser, role in (
