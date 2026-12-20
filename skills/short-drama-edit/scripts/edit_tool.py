@@ -40,10 +40,239 @@ if sys.version_info < MINIMUM_PYTHON:
         )
     )
 
+# BEGIN SHARED: russian
+RU_NAMES = {
+    "输入": "Входные материалы",
+    "项目开发": "Разработка",
+    "设定集": "Библия",
+    "剧集": "Серии",
+    "交付": "Экспорт",
+    "创作者决策": "Решения",
+    "审查": "Проверка",
+    "剧本.md": "Сценарий.md",
+    "视觉设定.md": "Визуальные настройки.md",
+    "分镜.md": "Раскадровка.md",
+    "图片提示词.md": "Промпты изображений.md",
+    "视频提示词.md": "Промпты видео.md",
+    "剪辑单.md": "Монтажный лист.md",
+    "制作成果": "production"
+}
+RU_CANONICAL = {value: key for key, value in RU_NAMES.items()}
+_RU_HEADINGS = {
+    "Персонаж": "人物",
+    "Образ": "造型",
+    "Локация": "地点",
+    "Реквизит": "道具",
+    "Мизансцена": "场景站位",
+    "Промпт для копирования": "可复制提示词",
+    "Промпт первого кадра": "首帧提示词",
+    "Промпт последнего кадра": "尾帧提示词",
+    "Параметры экспорта": "交付规格",
+    "Исключённые кадры": "未采用镜头",
+    "Обязательно исправить": "必须改",
+    "Желательно исправить": "建议改",
+    "Можно улучшить": "可以更好"
+}
+_RU_FIELDS = {
+    "Формат": "制作形态",
+    "Эпоха": "时代背景",
+    "Внешность": "外观特征",
+    "Состояние": "本集状态",
+    "Голос": "角色声线",
+    "Имя в промпте": "提示词名称",
+    "Референс голоса": "声音参考",
+    "Фиксация детали": "连戏锁",
+    "Пропущенные сцены": "未拍场次",
+    "Источник": "来源",
+    "Длительность": "时长",
+    "Цель": "目的",
+    "Крупность и ракурс": "景别/机位",
+    "Камера": "运镜",
+    "Начало": "起点",
+    "Действие": "动作",
+    "Конец": "终点",
+    "Промпты изображений": "图片提示词项",
+    "Референсы": "输入参考图",
+    "В кадре": "出场设定",
+    "Референс": "参考",
+    "Назначение": "用途",
+    "Раскадровка": "分镜",
+    "Способ генерации": "生成方式",
+    "Первый план": "开场画面",
+    "Первый кадр": "起始帧",
+    "Последний кадр": "结束帧",
+    "Ход действия": "动作过程",
+    "Аудиореференс": "参考音频",
+    "Участники": "成员",
+    "Интервал": "区间",
+    "Настроение и инструменты": "情绪与乐器",
+    "Реплика": "台词",
+    "Звук": "声音",
+    "Целевая длительность": "成片目标时长",
+    "Размер и частота кадров": "画幅与帧率",
+    "Громкость": "交付响度",
+    "Вход": "入点",
+    "Выход": "出点",
+    "Обоснование": "取舍",
+    "Субтитры": "字幕",
+    "Время субтитров": "字幕时间",
+    "Звуковой эффект": "音效",
+    "Озвучка": "配音",
+    "Фоновый звук": "环境声",
+    "Текст на экране": "画面文字",
+    "Изображение": "画面",
+    "Повтор": "重放",
+    "Наложение звука": "叠音",
+    "Исключённые кадры": "未采用镜头",
+    "Музыка": "配乐",
+    "Примечание": "备注",
+    "Где": "在哪",
+    "Что видно": "看到了什么",
+    "Почему исправить": "为什么要改",
+    "Как исправить": "改成什么样"
+}
+_RU_VALUES = {
+    "нет": "无",
+    "нет внешних референсов": "无外部参考",
+    "видео по изображению": "图生视频",
+    "видео по тексту": "文生视频",
+    "оставить оригинал": "保留原声",
+    "без звука": "静音",
+    "статичная": "固定",
+    "наезд": "推近",
+    "отъезд": "拉远",
+    "влево": "左移",
+    "вправо": "右移",
+    "вверх": "上移",
+    "вниз": "下移"
+}
+_RU_OPTIONS = {
+    "Порядок": "顺序",
+    "Задаёт": "控制",
+    "Не задаёт": "不得控制",
+    "Назначение": "用途",
+    "Кадры": "镜头",
+    "Промпты изображений": "图片提示词项",
+    "Фраза": "锁定词",
+    "За кадром": "画外",
+    "Причина": "理由",
+    "Нужен референс": "待补参考图"
+}
+_RU_ROLES = {
+    "внешность": "外貌",
+    "объект": "主体",
+    "образ": "造型状态",
+    "пространство": "空间布局",
+    "композиция": "构图",
+    "масштаб": "尺度",
+    "эффект": "效果",
+    "первый кадр": "起始帧",
+    "последний кадр": "结束帧",
+    "стиль": "风格",
+    "при появлении": "入画",
+    "вся серия": "全集"
+}
+
+_RU_SPACES = {"ИНТ": "内", "НАТ": "外", "ИНТ/НАТ": "内外"}
+_RU_TAGS = {"Экран": "画面文字", "Текст на экране": "画面文字",
+            "Непрерывность": "连续性", "Переход": "转场"}
+_RU_FIELD = re.compile(r"^([ \t]*[-+*][ \t]+[*_]*)([^:：\n*_]+?)(\s+\d+)?([*_]*\s*)[:：](.*)$")
+_RU_SCENE = re.compile(r"^(##\s+\S*SC\d+[\s·]+)(ИНТ/НАТ|ИНТ|НАТ)\.?(?=\s*·)")
+_RU_HEADING = re.compile(r"^(#{2,3}\s+)([^·\n]+?)(\s*·.*|\s*)$")
+_RU_CAST = re.compile(r"^(\s*(?:[-*+] +)?)Персонажи\s*[:：]")
+_RU_SUBFIELD = re.compile(
+    r"(?P<sep>[(（;；·])\s*(?P<name>" + "|".join(map(re.escape, _RU_OPTIONS)) + r")\s*[:：]\s*"
+)
+_RU_ITEM = re.compile(r"(Персонаж|Локация|Образ|Реквизит)\s*«([^»]+)»")
+
+
+def ru_path(episode: Path, name: str) -> Path:
+    """Выбрать имя в формате этой серии, не переключая язык по содержимому."""
+    if episode.parent.name == "Серии":
+        name = RU_NAMES.get(name, name)
+    return episode / name
+
+
+def _ru_option(match: re.Match[str]) -> str:
+    sep = {"(": "（", ";": "；"}.get(match["sep"], match["sep"])
+    return sep + _RU_OPTIONS[match["name"]] + "："
+
+
+def _ru_reference(value: str) -> str:
+    value = _RU_SUBFIELD.sub(_ru_option, value)
+    value = re.sub(r"（([^（）()]*)\)", r"（\1）", value)
+    value = re.sub(r"(用途|镜头)：([^；）]+)", lambda m: m[1] + "：" + _RU_ROLES.get(m[2], m[2]), value)
+    value = value.replace("«", "《").replace("»", "》")
+    value = re.sub(r"《视觉设定\.md》\s*·\s*", "《视觉设定.md》·", value)
+    value = re.sub(r"([」》])\s+（", r"\1（", value)
+    return re.sub(r"）[;；]\s*(?=人物|造型|道具|地点)", "）；", value)
+
+
+def _ru_line(line: str, *, script: bool) -> str:
+    if line.startswith("##"):
+        if script:
+            return _RU_SCENE.sub(lambda m: m[1] + _RU_SPACES[m[2]], line)
+        heading = _RU_HEADING.match(line)
+        if heading:
+            return heading[1] + _RU_HEADINGS.get(heading[2], heading[2]) + heading[3]
+    if script:
+        if line.startswith("["):
+            return re.sub(r"^\[([^]]+)\]", lambda m: "[" + _RU_TAGS.get(m[1], m[1]) + "]", line)
+        return _RU_CAST.sub(r"\1人物：", line)
+    field = _RU_FIELD.match(line)
+    if not field or field[2] not in _RU_FIELDS:
+        return line
+    label = _RU_FIELDS[field[2]]
+    value = field[5].lstrip()
+    if label in {"参考", "输入参考图", "出场设定", "图片提示词项", "参考音频", "提示词名称",
+                 "生成方式", "声音", "运镜", "环境声", "字幕", "配乐", "配音", "连戏锁"}:
+        value = _RU_VALUES.get(value.casefold(), value)
+    if label == "出场设定":
+        value = value.replace("«Визуальные настройки.md»", "《视觉设定.md》")
+        value = _RU_ITEM.sub(lambda m: _RU_HEADINGS[m[1]] + "「" + m[2] + "」", value)
+    if label in {"参考", "输入参考图", "出场设定", "图片提示词项", "参考音频", "连戏锁", "未拍场次"}:
+        value = _ru_reference(value)
+    if label in {"时长", "成片目标时长"}:
+        value = re.sub(r"(?<=\d)\s*с(?:ек\.?)?$", "s", value)
+    return field[1] + label + (field[3] or "") + field[4] + "：" + value
+
+
+def ru_document(text: str, name: str) -> str:
+    """Разобрать служебные поля в памяти. Реплики и цитаты промптов остаются авторскими."""
+    if name not in RU_CANONICAL and not name.endswith("-Проверка.md"):
+        return text
+    script = name == "Сценарий.md"
+    lines = text.split("\n")
+    fence = ""
+    for index, line in enumerate(lines):
+        trimmed = line.lstrip()
+        if fence:
+            if trimmed.startswith(fence) and not trimmed.rstrip().strip(fence[0]):
+                fence = ""
+            continue
+        opening = re.match(r"[~]{3,}|[\x60]{3,}", trimmed)
+        if opening:
+            fence = opening[0]
+        elif not trimmed.startswith(">"):
+            lines[index] = _ru_line(line, script=script)
+    return "\n".join(lines)
+# END SHARED: russian
+
+
 CUT_LIST_NAME = "剪辑单.md"
 MOTION_DOCUMENT = "视频提示词.md"
 SCREENPLAY_DOCUMENT = "剧本.md"
 OUTPUT_DIRECTORY = Path("制作成果") / "成片"
+
+
+def _output_directory(episode: Path) -> Path:
+    return episode / ("production/Монтаж" if episode.parent.name == "Серии" else OUTPUT_DIRECTORY)
+
+
+def _film_name(episode: Path) -> str:
+    return "Серия.mp4" if episode.parent.name == "Серии" else "成片.mp4"
+
+
 SEGMENT_DIRECTORY = "分段"
 # A CJK subtitle needs a font that actually has the glyphs. libass falls back
 # through fontconfig when this one is absent, which is the right behaviour: a
@@ -1009,7 +1238,7 @@ def _strip_html_comments(text: str, *, preserve_copyable: bool = False) -> str:
 
 def _read_markdown(path: Path, *, preserve_copyable: bool = False) -> str:
     return _strip_html_comments(
-        _normalize_markdown_text(path.read_text(encoding="utf-8")),
+        _normalize_markdown_text(ru_document(path.read_text(encoding="utf-8"), path.name)),
         preserve_copyable=preserve_copyable,
     )
 
@@ -1928,7 +2157,7 @@ def _headings(path: Path, heading: re.Pattern[str]) -> Optional[set[str]]:
 def _motion_shots(episode: Path) -> dict[str, str]:
     """`{MOTION-...: SHOT-...}` from each video prompt's 「分镜」 line."""
 
-    fields = _heading_fields(episode / MOTION_DOCUMENT, MOTION_HEADING, "分镜")
+    fields = _heading_fields(ru_path(episode, MOTION_DOCUMENT), MOTION_HEADING, "分镜")
     return {
         motion: found.group(0)
         for motion, value in fields.items()
@@ -1940,7 +2169,7 @@ def _motion_shots(episode: Path) -> dict[str, str]:
 def _group_members(episode: Path) -> dict[str, tuple[str, ...]]:
     """`{GROUP-...: (MOTION-..., ...)}` from each delivery group's 「成员」 line."""
 
-    fields = _heading_fields(episode / MOTION_DOCUMENT, GROUP_HEADING, "成员")
+    fields = _heading_fields(ru_path(episode, MOTION_DOCUMENT), GROUP_HEADING, "成员")
     return {
         group: tuple(dict.fromkeys(MOTION_REFERENCE.findall(value)))
         for group, value in fields.items()
@@ -1972,12 +2201,12 @@ def _source_checks(
         load_doc = bool(using) or (
             prefix == "MOTION-" and any(cut.motion.startswith("GROUP-") for cut in cuts)
         )
-        declared = known[prefix] = _headings(episode / name, heading) if load_doc else None
+        declared = known[prefix] = _headings(ru_path(episode, name), heading) if load_doc else None
         if not load_doc:
             continue
         if declared is None:
             source_label = "GROUP" if prefix == "MOTION-" and not using else prefix[:-1]
-            findings.append(f"没有 {episode / name}，来源 {source_label} 无法核对")
+            findings.append(f"没有 {ru_path(episode, name)}，来源 {source_label} 无法核对")
             continue
         findings.extend(
             f"{CUT_LIST_NAME}:{cut.line_number}: {cut.cut_id} 的来源 "
@@ -1988,13 +2217,13 @@ def _source_checks(
     using_groups = [cut for cut in cuts if cut.motion.startswith("GROUP-")]
     excused_groups = sorted(gid for gid in excused_ids if gid.startswith("GROUP-"))
     if using_groups or excused_groups:
-        declared_groups = _headings(episode / MOTION_DOCUMENT, GROUP_HEADING)
+        declared_groups = _headings(ru_path(episode, MOTION_DOCUMENT), GROUP_HEADING)
         if declared_groups is None:
             if not any(
-                f"没有 {episode / MOTION_DOCUMENT}" in item for item in findings
+                f"没有 {ru_path(episode, MOTION_DOCUMENT)}" in item for item in findings
             ):
                 findings.append(
-                    f"没有 {episode / MOTION_DOCUMENT}，来源 GROUP 无法核对"
+                    f"没有 {ru_path(episode, MOTION_DOCUMENT)}，来源 GROUP 无法核对"
                 )
         else:
             findings.extend(
@@ -2253,7 +2482,7 @@ def _inspect_cuts(
         spec = (*delivery.frame_size, round(delivery.fps, 3))
 
     screenplay = ""
-    screenplay_path = episode / SCREENPLAY_DOCUMENT
+    screenplay_path = ru_path(episode, SCREENPLAY_DOCUMENT)
     if screenplay_path.is_file():
         screenplay = _read_markdown(screenplay_path)
 
@@ -2703,7 +2932,7 @@ def _stale_window_findings(
     system can see, so it is reported rather than trusted to memory.
     """
 
-    listing = episode / CUT_LIST_NAME
+    listing = ru_path(episode, CUT_LIST_NAME)
     try:
         authored = listing.stat().st_mtime
     except OSError:
@@ -2940,7 +3169,7 @@ def render(
             "请安装带 libass 的 ffmpeg（如 macOS 上安装 ffmpeg-full），"
             "或改传 --screen-text-mode remotion / --screen-text-mode off。"
         )
-    output_root = episode / OUTPUT_DIRECTORY
+    output_root = _output_directory(episode)
     segments_root = output_root / SEGMENT_DIRECTORY
     segments_root.mkdir(parents=True, exist_ok=True)
 
@@ -3191,7 +3420,7 @@ def render(
         if grain is not None:
             filters.append(grain)
 
-        final = output_root / "成片.mp4"
+        final = output_root / _film_name(episode)
         command = [ffmpeg, "-hide_banner", "-loglevel", "error", "-y", "-i", str(joined)]
         if overlay_path is not None:
             command += _overlay_input_args(overlay_path, external=used_external_overlay)
@@ -3498,7 +3727,7 @@ def _scene_keys(episode: Path, cuts: Sequence[Cut]) -> list[Optional[tuple[str, 
 
     shots = _motion_shots(episode)
     groups = _group_members(episode)
-    sources = _heading_fields(episode / STORYBOARD_DOCUMENT, SHOT_HEADING, "来源")
+    sources = _heading_fields(ru_path(episode, STORYBOARD_DOCUMENT), SHOT_HEADING, "来源")
     keys: list[Optional[tuple[str, ...]]] = []
     for cut in cuts:
         if cut.motion.startswith("GROUP-"):
@@ -4383,7 +4612,7 @@ def _is_system_speaker(speaker: str) -> bool:
 
 
 def _screenplay_text(episode: Path) -> str:
-    path = episode / SCREENPLAY_DOCUMENT
+    path = ru_path(episode, SCREENPLAY_DOCUMENT)
     return _read_markdown(path) if path.is_file() else ""
 
 
@@ -4787,7 +5016,7 @@ def verify(
     """Measure the rendered film. Every entry is a number or an honest 未测."""
 
     ffmpeg = _require("ffmpeg")
-    final = episode / OUTPUT_DIRECTORY / "成片.mp4"
+    final = _output_directory(episode) / _film_name(episode)
     if not final.is_file():
         raise EditError(f"没有 {final}；先运行 render")
     stream = probe_stream(final)
@@ -4833,7 +5062,7 @@ def verify(
     measurements["交付响度目标"] = delivery.loudness_lufs
     if delivery.loudness_lufs is not None:
         measurements["交付真峰上限 dBTP"] = delivery.true_peak_dbtp
-    measurements["分段色彩观测"] = _segment_colours(ffmpeg, episode / OUTPUT_DIRECTORY, cuts)
+    measurements["分段色彩观测"] = _segment_colours(ffmpeg, _output_directory(episode), cuts)
     measurements["画内可读文字"] = (
         "未测（抽有画内文字的帧，逐字对《剧本.md》的「画面文字」与提示词声明的内容）"
     )
@@ -5260,7 +5489,7 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
             raise EditError(
                 "--plan-only 仅用于 check 命令的投产前纸面预检，不能用于 render 或 verify"
             )
-        delivery, cuts, unused = parse_cut_list(episode / CUT_LIST_NAME)
+        delivery, cuts, unused = parse_cut_list(ru_path(episode, CUT_LIST_NAME))
         if arguments.command == "check":
             findings, notices = _inspect_cuts(
                 episode, cuts, project_root,

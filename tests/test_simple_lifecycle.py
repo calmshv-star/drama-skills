@@ -367,6 +367,8 @@ class SimpleLifecycleTests(unittest.TestCase):
                 str(root),
                 "--title",
                 "CLI 全链路",
+                "--language",
+                "zh-CN",
                 "--aspect-ratio",
                 "9:16",
             ]

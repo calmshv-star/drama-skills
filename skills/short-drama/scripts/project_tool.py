@@ -38,6 +38,225 @@ if sys.version_info < MINIMUM_PYTHON:
         )
     )
 
+# BEGIN SHARED: russian
+RU_NAMES = {
+    "输入": "Входные материалы",
+    "项目开发": "Разработка",
+    "设定集": "Библия",
+    "剧集": "Серии",
+    "交付": "Экспорт",
+    "创作者决策": "Решения",
+    "审查": "Проверка",
+    "剧本.md": "Сценарий.md",
+    "视觉设定.md": "Визуальные настройки.md",
+    "分镜.md": "Раскадровка.md",
+    "图片提示词.md": "Промпты изображений.md",
+    "视频提示词.md": "Промпты видео.md",
+    "剪辑单.md": "Монтажный лист.md",
+    "制作成果": "production"
+}
+RU_CANONICAL = {value: key for key, value in RU_NAMES.items()}
+_RU_HEADINGS = {
+    "Персонаж": "人物",
+    "Образ": "造型",
+    "Локация": "地点",
+    "Реквизит": "道具",
+    "Мизансцена": "场景站位",
+    "Промпт для копирования": "可复制提示词",
+    "Промпт первого кадра": "首帧提示词",
+    "Промпт последнего кадра": "尾帧提示词",
+    "Параметры экспорта": "交付规格",
+    "Исключённые кадры": "未采用镜头",
+    "Обязательно исправить": "必须改",
+    "Желательно исправить": "建议改",
+    "Можно улучшить": "可以更好"
+}
+_RU_FIELDS = {
+    "Формат": "制作形态",
+    "Эпоха": "时代背景",
+    "Внешность": "外观特征",
+    "Состояние": "本集状态",
+    "Голос": "角色声线",
+    "Имя в промпте": "提示词名称",
+    "Референс голоса": "声音参考",
+    "Фиксация детали": "连戏锁",
+    "Пропущенные сцены": "未拍场次",
+    "Источник": "来源",
+    "Длительность": "时长",
+    "Цель": "目的",
+    "Крупность и ракурс": "景别/机位",
+    "Камера": "运镜",
+    "Начало": "起点",
+    "Действие": "动作",
+    "Конец": "终点",
+    "Промпты изображений": "图片提示词项",
+    "Референсы": "输入参考图",
+    "В кадре": "出场设定",
+    "Референс": "参考",
+    "Назначение": "用途",
+    "Раскадровка": "分镜",
+    "Способ генерации": "生成方式",
+    "Первый план": "开场画面",
+    "Первый кадр": "起始帧",
+    "Последний кадр": "结束帧",
+    "Ход действия": "动作过程",
+    "Аудиореференс": "参考音频",
+    "Участники": "成员",
+    "Интервал": "区间",
+    "Настроение и инструменты": "情绪与乐器",
+    "Реплика": "台词",
+    "Звук": "声音",
+    "Целевая длительность": "成片目标时长",
+    "Размер и частота кадров": "画幅与帧率",
+    "Громкость": "交付响度",
+    "Вход": "入点",
+    "Выход": "出点",
+    "Обоснование": "取舍",
+    "Субтитры": "字幕",
+    "Время субтитров": "字幕时间",
+    "Звуковой эффект": "音效",
+    "Озвучка": "配音",
+    "Фоновый звук": "环境声",
+    "Текст на экране": "画面文字",
+    "Изображение": "画面",
+    "Повтор": "重放",
+    "Наложение звука": "叠音",
+    "Исключённые кадры": "未采用镜头",
+    "Музыка": "配乐",
+    "Примечание": "备注",
+    "Где": "在哪",
+    "Что видно": "看到了什么",
+    "Почему исправить": "为什么要改",
+    "Как исправить": "改成什么样"
+}
+_RU_VALUES = {
+    "нет": "无",
+    "нет внешних референсов": "无外部参考",
+    "видео по изображению": "图生视频",
+    "видео по тексту": "文生视频",
+    "оставить оригинал": "保留原声",
+    "без звука": "静音",
+    "статичная": "固定",
+    "наезд": "推近",
+    "отъезд": "拉远",
+    "влево": "左移",
+    "вправо": "右移",
+    "вверх": "上移",
+    "вниз": "下移"
+}
+_RU_OPTIONS = {
+    "Порядок": "顺序",
+    "Задаёт": "控制",
+    "Не задаёт": "不得控制",
+    "Назначение": "用途",
+    "Кадры": "镜头",
+    "Промпты изображений": "图片提示词项",
+    "Фраза": "锁定词",
+    "За кадром": "画外",
+    "Причина": "理由",
+    "Нужен референс": "待补参考图"
+}
+_RU_ROLES = {
+    "внешность": "外貌",
+    "объект": "主体",
+    "образ": "造型状态",
+    "пространство": "空间布局",
+    "композиция": "构图",
+    "масштаб": "尺度",
+    "эффект": "效果",
+    "первый кадр": "起始帧",
+    "последний кадр": "结束帧",
+    "стиль": "风格",
+    "при появлении": "入画",
+    "вся серия": "全集"
+}
+
+_RU_SPACES = {"ИНТ": "内", "НАТ": "外", "ИНТ/НАТ": "内外"}
+_RU_TAGS = {"Экран": "画面文字", "Текст на экране": "画面文字",
+            "Непрерывность": "连续性", "Переход": "转场"}
+_RU_FIELD = re.compile(r"^([ \t]*[-+*][ \t]+[*_]*)([^:：\n*_]+?)(\s+\d+)?([*_]*\s*)[:：](.*)$")
+_RU_SCENE = re.compile(r"^(##\s+\S*SC\d+[\s·]+)(ИНТ/НАТ|ИНТ|НАТ)\.?(?=\s*·)")
+_RU_HEADING = re.compile(r"^(#{2,3}\s+)([^·\n]+?)(\s*·.*|\s*)$")
+_RU_CAST = re.compile(r"^(\s*(?:[-*+] +)?)Персонажи\s*[:：]")
+_RU_SUBFIELD = re.compile(
+    r"(?P<sep>[(（;；·])\s*(?P<name>" + "|".join(map(re.escape, _RU_OPTIONS)) + r")\s*[:：]\s*"
+)
+_RU_ITEM = re.compile(r"(Персонаж|Локация|Образ|Реквизит)\s*«([^»]+)»")
+
+
+def ru_path(episode: Path, name: str) -> Path:
+    """Выбрать имя в формате этой серии, не переключая язык по содержимому."""
+    if episode.parent.name == "Серии":
+        name = RU_NAMES.get(name, name)
+    return episode / name
+
+
+def _ru_option(match: re.Match[str]) -> str:
+    sep = {"(": "（", ";": "；"}.get(match["sep"], match["sep"])
+    return sep + _RU_OPTIONS[match["name"]] + "："
+
+
+def _ru_reference(value: str) -> str:
+    value = _RU_SUBFIELD.sub(_ru_option, value)
+    value = re.sub(r"（([^（）()]*)\)", r"（\1）", value)
+    value = re.sub(r"(用途|镜头)：([^；）]+)", lambda m: m[1] + "：" + _RU_ROLES.get(m[2], m[2]), value)
+    value = value.replace("«", "《").replace("»", "》")
+    value = re.sub(r"《视觉设定\.md》\s*·\s*", "《视觉设定.md》·", value)
+    value = re.sub(r"([」》])\s+（", r"\1（", value)
+    return re.sub(r"）[;；]\s*(?=人物|造型|道具|地点)", "）；", value)
+
+
+def _ru_line(line: str, *, script: bool) -> str:
+    if line.startswith("##"):
+        if script:
+            return _RU_SCENE.sub(lambda m: m[1] + _RU_SPACES[m[2]], line)
+        heading = _RU_HEADING.match(line)
+        if heading:
+            return heading[1] + _RU_HEADINGS.get(heading[2], heading[2]) + heading[3]
+    if script:
+        if line.startswith("["):
+            return re.sub(r"^\[([^]]+)\]", lambda m: "[" + _RU_TAGS.get(m[1], m[1]) + "]", line)
+        return _RU_CAST.sub(r"\1人物：", line)
+    field = _RU_FIELD.match(line)
+    if not field or field[2] not in _RU_FIELDS:
+        return line
+    label = _RU_FIELDS[field[2]]
+    value = field[5].lstrip()
+    if label in {"参考", "输入参考图", "出场设定", "图片提示词项", "参考音频", "提示词名称",
+                 "生成方式", "声音", "运镜", "环境声", "字幕", "配乐", "配音", "连戏锁"}:
+        value = _RU_VALUES.get(value.casefold(), value)
+    if label == "出场设定":
+        value = value.replace("«Визуальные настройки.md»", "《视觉设定.md》")
+        value = _RU_ITEM.sub(lambda m: _RU_HEADINGS[m[1]] + "「" + m[2] + "」", value)
+    if label in {"参考", "输入参考图", "出场设定", "图片提示词项", "参考音频", "连戏锁", "未拍场次"}:
+        value = _ru_reference(value)
+    if label in {"时长", "成片目标时长"}:
+        value = re.sub(r"(?<=\d)\s*с(?:ек\.?)?$", "s", value)
+    return field[1] + label + (field[3] or "") + field[4] + "：" + value
+
+
+def ru_document(text: str, name: str) -> str:
+    """Разобрать служебные поля в памяти. Реплики и цитаты промптов остаются авторскими."""
+    if name not in RU_CANONICAL and not name.endswith("-Проверка.md"):
+        return text
+    script = name == "Сценарий.md"
+    lines = text.split("\n")
+    fence = ""
+    for index, line in enumerate(lines):
+        trimmed = line.lstrip()
+        if fence:
+            if trimmed.startswith(fence) and not trimmed.rstrip().strip(fence[0]):
+                fence = ""
+            continue
+        opening = re.match(r"[~]{3,}|[\x60]{3,}", trimmed)
+        if opening:
+            fence = opening[0]
+        elif not trimmed.startswith(">"):
+            lines[index] = _ru_line(line, script=script)
+    return "\n".join(lines)
+# END SHARED: russian
+
+
 PROJECT_FILE = "short-drama.json"
 STATE_FILE = Path(".short-drama/state.json")
 STATE_SCHEMA = "2.0"
@@ -89,10 +308,11 @@ CANONICAL_ROOTS = {
     "creator-decisions": "创作者决策",
     "reviews": "审查",
 }
+RUSSIAN_ROOTS = {role: RU_NAMES[name] for role, name in CANONICAL_ROOTS.items()}
 LEGACY_ROOTS = {role: role for role in CANONICAL_ROOTS}
 ROOT_ROLE_ALIASES: dict[str, str] = {
     name.casefold(): role
-    for roots in (CANONICAL_ROOTS, LEGACY_ROOTS)
+    for roots in (CANONICAL_ROOTS, LEGACY_ROOTS, RUSSIAN_ROOTS)
     for role, name in roots.items()
 }
 LAYOUT_PINNING_ROLES = frozenset(
@@ -478,7 +698,10 @@ def initialize_project(
         raise FileExistsError(f"project already exists: {project_path}")
 
     root.mkdir(parents=True, exist_ok=True)
+    russian = language.casefold().split("-")[0] == "ru"
     for relative in PROJECT_DIRS:
+        if russian:
+            relative = RU_NAMES.get(relative, relative)
         (root / relative).mkdir(parents=True, exist_ok=True)
 
     core = suite_root or Path(__file__).resolve().parents[1]
@@ -502,7 +725,7 @@ def initialize_project(
     state = {
         "schema_version": STATE_SCHEMA,
         "project_id": project["project_id"],
-        "project_layout_mode": "auto",
+        "project_layout_mode": "ru" if russian else "auto",
         "updated_at": utc_now(),
         "last_action": "initialized",
         "artifacts": {},
@@ -532,7 +755,7 @@ def _find_delivery_project(start: Path) -> Path:
         candidate = candidate.parent
     for directory in (candidate, *candidate.parents):
         for role in ("episodes", "delivery"):
-            for roots in (CANONICAL_ROOTS, LEGACY_ROOTS):
+            for roots in (CANONICAL_ROOTS, LEGACY_ROOTS, RUSSIAN_ROOTS):
                 marker = directory / roots[role]
                 try:
                     details = os.lstat(marker)
@@ -725,7 +948,7 @@ def _normalize_state(document: Mapping[str, Any]) -> dict[str, Any]:
                 "updated_at": value.get("updated_at"),
             }
     mode = document.get("project_layout_mode", "auto")
-    if mode not in {"auto", "canonical", "legacy"}:
+    if mode not in {"auto", "canonical", "legacy", "ru"}:
         mode = "auto"
     bindings_raw = document.get("authority")
     bindings = {
@@ -759,6 +982,11 @@ def _project_layout_from_root(root: Path, state: Mapping[str, Any] | None = None
         for role, name in CANONICAL_ROOTS.items()
         if role in LAYOUT_PINNING_ROLES and _directory_has_content(root / name)
     )
+    russian_roles = sorted(
+        role
+        for role, name in RUSSIAN_ROOTS.items()
+        if role in LAYOUT_PINNING_ROLES and _directory_has_content(root / name)
+    )
     legacy_roles = sorted(
         role
         for role, name in LEGACY_ROOTS.items()
@@ -769,7 +997,7 @@ def _project_layout_from_root(root: Path, state: Mapping[str, Any] | None = None
         for entry in root.iterdir()
         if (entry.is_symlink() or entry.is_dir())
         if (role := _root_role(entry.name)) in LAYOUT_PINNING_ROLES
-        if entry.name not in {CANONICAL_ROOTS[role], LEGACY_ROOTS[role]}
+        if entry.name not in {CANONICAL_ROOTS[role], LEGACY_ROOTS[role], RUSSIAN_ROOTS[role]}
         if _directory_has_content(entry)
     )
     unsafe_roots = sorted(
@@ -779,21 +1007,21 @@ def _project_layout_from_root(root: Path, state: Mapping[str, Any] | None = None
     )
     detected = {
         mode
-        for mode, roles in (("canonical", canonical_roles), ("legacy", legacy_roles))
+        for mode, roles in (("canonical", canonical_roles), ("legacy", legacy_roles), ("ru", russian_roles))
         if roles
     }
     conflict = bool(nonstandard_roots or unsafe_roots) or len(detected) > 1 or (
-        recorded in {"canonical", "legacy"} and detected and detected != {recorded}
+        recorded in {"canonical", "legacy", "ru"} and detected and detected != {recorded}
     )
     if conflict:
         mode = "mixed"
-    elif recorded in {"canonical", "legacy"}:
+    elif recorded in {"canonical", "legacy", "ru"}:
         mode = str(recorded)
     elif detected:
         mode = next(iter(detected))
     else:
         mode = "canonical"
-    roots = LEGACY_ROOTS if mode == "legacy" else CANONICAL_ROOTS
+    roots = {"legacy": LEGACY_ROOTS, "ru": RUSSIAN_ROOTS}.get(mode, CANONICAL_ROOTS)
     return {
         "mode": mode,
         "pinned": recorded != "auto" or bool(detected),
@@ -1105,6 +1333,7 @@ def _directory_has_content_at(directory_fd: int, name: str) -> tuple[bool, bool]
 def _project_layout_at(directory_fd: int, state: Mapping[str, Any]) -> dict[str, Any]:
     recorded = state.get("project_layout_mode", "auto")
     canonical: list[str] = []
+    russian: list[str] = []
     legacy: list[str] = []
     unsafe: list[str] = []
     nonstandard: list[str] = []
@@ -1122,23 +1351,25 @@ def _project_layout_at(directory_fd: int, state: Mapping[str, Any]) -> dict[str,
             continue
         if entry.name == CANONICAL_ROOTS[role]:
             canonical.append(role)
+        elif entry.name == RUSSIAN_ROOTS[role]:
+            russian.append(role)
         elif entry.name == LEGACY_ROOTS[role]:
             legacy.append(role)
         else:
             nonstandard.append(entry.name)
-    detected = {mode for mode, values in (("canonical", canonical), ("legacy", legacy)) if values}
+    detected = {mode for mode, values in (("canonical", canonical), ("legacy", legacy), ("ru", russian)) if values}
     conflict = bool(unsafe or nonstandard) or len(detected) > 1 or (
-        recorded in {"canonical", "legacy"} and detected and detected != {recorded}
+        recorded in {"canonical", "legacy", "ru"} and detected and detected != {recorded}
     )
     if conflict:
         mode = "mixed"
-    elif recorded in {"canonical", "legacy"}:
+    elif recorded in {"canonical", "legacy", "ru"}:
         mode = str(recorded)
     elif detected:
         mode = next(iter(detected))
     else:
         mode = "canonical"
-    roots = LEGACY_ROOTS if mode == "legacy" else CANONICAL_ROOTS
+    roots = {"legacy": LEGACY_ROOTS, "ru": RUSSIAN_ROOTS}.get(mode, CANONICAL_ROOTS)
     return {
         "mode": mode,
         "pinned": recorded != "auto" or bool(detected),
@@ -1948,7 +2179,7 @@ def build_delivery_package(
 
 def _delivery_directory(root: Path, episode: str) -> Path:
     matches: list[Path] = []
-    for name in {CANONICAL_ROOTS["delivery"], LEGACY_ROOTS["delivery"]}:
+    for name in {CANONICAL_ROOTS["delivery"], LEGACY_ROOTS["delivery"], RUSSIAN_ROOTS["delivery"]}:
         parent = root / name
         try:
             parent_details = os.lstat(parent)
@@ -2148,19 +2379,21 @@ def _export_episode(
     files: list[dict[str, str]] = []
     missing: list[str] = []
     for name in CREATOR_DOCUMENTS:
-        source = episode_directory / name
+        source = ru_path(episode_directory, name)
+        name = source.name
         if not source.exists():
             missing.append(name)
             continue
         digest = _export_regular_file(source, target / name)
         files.append({"path": name, "sha256": digest})
     for name in POST_PRODUCTION_DOCUMENTS:
-        source = episode_directory / name
+        source = ru_path(episode_directory, name)
+        name = source.name
         if not source.exists():
             continue
         digest = _export_regular_file(source, target / name)
         files.append({"path": name, "sha256": digest})
-    media_root = episode_directory / EXPORT_MEDIA_DIRECTORY
+    media_root = ru_path(episode_directory, EXPORT_MEDIA_DIRECTORY)
     if include_media and media_root.exists():
         media_details = os.lstat(media_root)
         if _is_link_or_reparse(media_details) or not stat.S_ISDIR(media_details.st_mode):
@@ -2375,9 +2608,22 @@ def _episode_skeletons(episode: str, *, title: str | None = None) -> dict[str, s
     }
 
 
+def _ru_skeletons(episode: str, title: str | None) -> dict[str, str]:
+    subtitle = f" · {title.strip()}" if title and title.strip() else ""
+    return {
+        "剧本.md": f"# {episode}{subtitle}\n\n<!-- ## {episode}-SC001 ИНТ · Локация · Время. Добавьте действие и реплики. -->\n",
+        "视觉设定.md": f"# {episode} · Визуальные настройки\n\n- Формат:\n- Эпоха:\n\n"
+                     "<!-- Разделы второго уровня «Персонаж · Имя», «Образ · Название», «Локация · Название», «Реквизит · Название». -->\n",
+        "分镜.md": f"# {episode} · Раскадровка\n\n<!-- ## SHOT-{episode}-001 · Заголовок. Укажите источник, длительность, крупность и ракурс, референсы, кто в кадре и промпт первого кадра. -->\n",
+        "图片提示词.md": f"# {episode} · Промпты изображений\n\n<!-- ## IMG-ID · Заголовок. Укажите назначение, референс и промпт для копирования. -->\n",
+        "视频提示词.md": f"# {episode} · Промпты видео\n\n<!-- ## MOTION-{episode}-001 · Заголовок. Укажите кадр, длительность, способ генерации, референсы и промпт для копирования. -->\n",
+    }
+
+
 def scaffold_episode(
     path: Path,
     *,
+    language: str = "zh-CN",
     episode: str,
     title: str | None = None,
     suite_root: Path | None = None,
@@ -2398,7 +2644,7 @@ def scaffold_episode(
         initialize_project(
             path,
             title=(title or "").strip() or "未命名短剧",
-            language="zh-CN",
+            language=language,
             aspect_ratio="9:16",
             suite_root=suite_root,
         )
@@ -2436,18 +2682,20 @@ def scaffold_episode(
                     f"project parent cannot be a symlink: {episode}"
                 )
 
-        skeletons = _episode_skeletons(episode, title=title)
+        russian = layout["mode"] == "ru"
+        skeletons = _ru_skeletons(episode, title) if russian else _episode_skeletons(episode, title=title)
         created_files: list[str] = []
         existing_files: list[str] = []
         texts: dict[str, str] = {}
         for name in CREATOR_DOCUMENTS:
-            target = _project_path(root, f"{episodes_name}/{episode}/{name}")
+            filename = RU_NAMES[name] if russian else name
+            target = _project_path(root, f"{episodes_name}/{episode}/{filename}")
             if target.exists():
-                existing_files.append(name)
+                existing_files.append(filename)
             else:
                 _atomic_bytes(target, skeletons[name].encode("utf-8"))
-                created_files.append(name)
-            texts[name] = target.read_text(encoding="utf-8")
+                created_files.append(filename)
+            texts[name] = ru_document(target.read_text(encoding="utf-8"), filename)
 
     checker = _load_creator_checker()
     screenplay = checker._strip_html_comments(checker._normalize_text(texts["剧本.md"]))
@@ -3006,7 +3254,7 @@ def build_parser() -> argparse.ArgumentParser:
     init = commands.add_parser("init", help="Initialize a project without creative content.")
     init.add_argument("path")
     init.add_argument("--title", required=True)
-    init.add_argument("--language", default="zh-CN")
+    init.add_argument("--language", default="ru-RU")
     init.add_argument("--prompt-language", default=DEFAULT_PROMPT_LANGUAGE)
     init.add_argument("--aspect-ratio", default="9:16")
     init.add_argument("--episode-count", type=int)
@@ -3173,6 +3421,7 @@ def main(argv: list[str] | None = None) -> int:
         elif args.command == "scaffold-episode":
             result = scaffold_episode(
                 Path(args.path),
+                language="ru-RU",
                 episode=args.episode,
                 title=args.title,
             )

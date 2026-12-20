@@ -207,7 +207,7 @@ def find_rendered_board_images(
     Walks `episode_dir / "制作成果"` without following symlinks, keeping only
     regular image files whose resolved paths remain inside `project_root`.
     """
-    outputs_dir = episode_dir / "制作成果"
+    outputs_dir = episode_dir / ("production" if episode_dir.parent.name == "Серии" else "制作成果")
     if outputs_dir.is_symlink() or not outputs_dir.is_dir():
         return {}
     try:

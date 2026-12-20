@@ -159,8 +159,13 @@ def load_views() -> ModuleType:
 views = load_views()
 # Both spellings of each root a project may use; project_tool.py's
 # CANONICAL_ROOTS and LEGACY_ROOTS.
-EPISODE_ROOTS = ("剧集", "episodes")
-REVIEW_ROOTS = ("审查", "reviews")
+def _film_path(root: str, episode: str) -> str:
+    location = "production/Монтаж/Серия.mp4" if root == "Серии" else views.FILM
+    return f"{root}/{episode}/{location}"
+
+
+EPISODE_ROOTS = ("剧集", "episodes", "Серии")
+REVIEW_ROOTS = ("审查", "reviews", "Проверка")
 # A v0.5 episode never holds the five documents and is never migrated in place.
 LEGACY_EPISODE_FILES = frozenset(
     {
@@ -574,7 +579,7 @@ class ProjectStore:
                     and entry.name == "short-drama.json"
                 ):
                     relative = "/".join(parts) or "."
-                    title = "未命名短剧"
+                    title = "Сериал без названия"
                     try:
                         raw, _mode = self._read_regular(directory, entry.name)
                         manifest = json.loads(raw.decode("utf-8"))
@@ -1130,7 +1135,7 @@ class ProjectStore:
                     elif len(parts) >= 2 and parts[0] in EPISODE_ROOTS and views.EPISODE_ID_RE.fullmatch(parts[1]):
                         record_episode(parts[1], rec)
                     elif len(parts) == 1 and parts[0] in REVIEW_ROOTS:
-                        match = re.fullmatch(r"(.+)-审查\.md", entry.name)
+                        match = re.fullmatch(r"(.+)-(?:审查|Проверка)\.md", entry.name)
                         if match and views.EPISODE_ID_RE.fullmatch(match.group(1)):
                             record_episode(match.group(1), rec)
 
@@ -1285,17 +1290,21 @@ class ProjectStore:
         paths: dict[str, str | None] = {}
         unreadable: list[str] = []
         for name in (*views.CREATOR_DOCUMENTS, views.CUT_LIST):
-            text, problem = self._read_document(directory, f"{base}/{name}")
-            texts[name] = text
-            paths[name] = f"{base}/{name}" if text is not None or problem else None
+            filename = views.check.RU_NAMES[name] if root == "Серии" else name
+            text, problem = self._read_document(directory, f"{base}/{filename}")
+            texts[name] = views.check.ru_document(text, filename) if text is not None else None
+            paths[name] = f"{base}/{filename}" if text is not None or problem else None
             if problem:
                 unreadable.append(problem)
         review_text: str | None = None
         paths["review"] = None
         review_root = self._root_named(directory, REVIEW_ROOTS)
         if review_root is not None:
-            relative = f"{review_root}/{episode}-审查.md"
+            review_name = "Проверка" if review_root == "Проверка" else "审查"
+            relative = f"{review_root}/{episode}-{review_name}.md"
             review_text, problem = self._read_document(directory, relative)
+            if review_text is not None:
+                review_text = views.check.ru_document(review_text, relative)
             if review_text is not None or problem:
                 paths["review"] = relative
             if problem:
@@ -1327,7 +1336,7 @@ class ProjectStore:
                 if self._media_available(directory, candidate):
                     clips[cut["id"]] = candidate
                     break
-        film = f"{root}/{episode}/{views.FILM}"
+        film = _film_path(root, episode)
         return {
             "frames": frames,
             "clips": clips,
@@ -1368,11 +1377,11 @@ class ProjectStore:
                     "vidp": paths[views.VIDEO_PROMPTS] is not None,
                     "cut": paths[views.CUT_LIST] is not None,
                     "film": self._media_available(
-                        directory, f"{episode_root}/{episode}/{views.FILM}"
+                        directory, _film_path(episode_root, episode)
                     ),
                     "review": paths["review"] is not None,
                 }
-                creator_documents = any(files.get(name) for name in views.CREATOR_DOCUMENTS)
+                creator_documents = any(paths.get(name) for name in views.CREATOR_DOCUMENTS)
                 legacy = not creator_documents and any(
                     PurePosixPath(name).name in LEGACY_EPISODE_FILES for name in files
                 )

@@ -17,6 +17,16 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 
 SHARED_TARGETS: dict[str, tuple[str, tuple[str, ...]]] = {
+    "russian": (
+        "src/_shared/russian.py",
+        (
+            "skills/short-drama/scripts/project_tool.py",
+            "skills/short-drama/scripts/creator_markdown_check.py",
+            "skills/short-drama-edit/scripts/edit_tool.py",
+            "skills/short-drama-produce/scripts/production_tool.py",
+            "skills/short-drama-write/scripts/duration_estimate.py",
+        ),
+    ),
     "cn_num": (
         "src/_shared/cn_num.py",
         (
