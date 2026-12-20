@@ -50,8 +50,8 @@ license: MIT
 На всех этапах используй одни и те же границы глав, полученные [скриптом индексации](scripts/novel_index.py). Не дели произведение заново на каждом шаге.
 
 ```bash
-<PYTHON> "<SKILL_DIR>/scripts/novel_index.py" index Входные материалы/<исходный_файл> --out Разработка/source-analysis/_work/_index.next.json
-<PYTHON> "<SKILL_DIR>/scripts/novel_index.py" verify Разработка/source-analysis/_work/_index.next.json Входные материалы/<исходный_файл>
+<PYTHON> "<SKILL_DIR>/scripts/novel_index.py" index "Входные материалы/<исходный_файл>" --out Разработка/source-analysis/_work/_index.next.json
+<PYTHON> "<SKILL_DIR>/scripts/novel_index.py" verify Разработка/source-analysis/_work/_index.next.json "Входные материалы/<исходный_файл>"
 ```
 
 После успешной проверки перенеси содержимое `_work/_index.next.json` в рабочий `_index.json`. Скрипт распознаёт заголовки с необязательным префиксом Markdown (от `#` до `######`), арабские числа и китайские числительные. Поддерживаются русские заголовки «Глава 1» и «Глава II». Основная единица нумерации выбирается автоматически от более крупной к мелкой в порядке `章 / Chapter / Глава / 回 / 集 / 话 / 話 / 幕 / 节`. Остальные попадают в `ignored_heading_units`. Единицу можно указать явно через `--unit`. Скрипт исключает оглавление в начале текста и проверяет нумерацию по томам.

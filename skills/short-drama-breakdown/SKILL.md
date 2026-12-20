@@ -34,9 +34,9 @@ license: MIT
 Составь выборку серий по руководству [Измерения и просмотр](references/measure-and-read.md). Сначала командой `measure` собери контактный лист из характерных кадров и привяжи расшифровку субтитров для общей оценки. Делить материал на отдельные планы командой `shots` стоит по необходимости только для отмеченных автором ключевых серий или ярких фрагментов. Для запуска в `PATH` должны быть доступны `ffmpeg` и `ffprobe`.
 
 ```bash
-<PYTHON> "<SKILL_DIR>/scripts/breakdown_tool.py" measure <видеофайлы...> --out Входные материалы/Референсы/<REF-ID>/measure
+<PYTHON> "<SKILL_DIR>/scripts/breakdown_tool.py" measure <видеофайлы...> --out "Входные материалы/Референсы/<REF-ID>/measure"
 <PYTHON> "<SKILL_DIR>/scripts/breakdown_tool.py" transcript <серия.measure.json> <субтитры_той_же_серии.srt>
-<PYTHON> "<SKILL_DIR>/scripts/breakdown_tool.py" profile <REF-ID>=Входные материалы/Референсы/<REF-ID>/measure --opening 3
+<PYTHON> "<SKILL_DIR>/scripts/breakdown_tool.py" profile <REF-ID>="Входные материалы/Референсы/<REF-ID>/measure" --opening 3
 ```
 
 ### 3. Внимательный просмотр
