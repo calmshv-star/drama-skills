@@ -234,7 +234,7 @@ class DashboardScriptTests(unittest.TestCase):
         text = self.run_app(
             f"process.stdout.write(JSON.stringify(logic.nextFor({json.dumps(row, ensure_ascii=False)}).text));"
         )
-        self.assertEqual(text, "按审查意见修改这一集")
+        self.assertEqual(text, "Внести правки")
 
 
 if __name__ == "__main__":

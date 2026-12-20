@@ -150,7 +150,7 @@ class ProjectStoreTests(unittest.TestCase):
 
             projects, warnings = self.store(Path(directory)).discover()
 
-            self.assertEqual(projects[0]["title"], "未命名短剧")
+            self.assertEqual(projects[0]["title"], "Сериал без названия")
             self.assertEqual(warnings, [])
 
     def test_concurrent_root_project_requests_have_independent_cursors(self) -> None:

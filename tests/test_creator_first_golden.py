@@ -61,6 +61,18 @@ creator_markdown_check = importlib.util.module_from_spec(VALIDATOR_SPEC)
 VALIDATOR_SPEC.loader.exec_module(creator_markdown_check)
 
 
+def localized_contract() -> str:
+    """Примеры в русских инструкциях читаем через тот же разбор, что и настоящие файлы."""
+    def normalize(match: re.Match[str]) -> str:
+        body = creator_markdown_check.ru_document(match[1], "Раскадровка.md")
+        return "\x60\x60\x60markdown\n" + body + "\x60\x60\x60"
+
+    return re.sub(
+        r"\x60\x60\x60markdown\n(.*?)\x60\x60\x60", normalize,
+        CREATOR_DOCUMENTS.read_text(encoding="utf-8"), flags=re.DOTALL,
+    )
+
+
 def text(name: str) -> str:
     return (EPISODE / name).read_text(encoding="utf-8")
 
@@ -243,7 +255,7 @@ class CreatorFirstGoldenTests(unittest.TestCase):
     def test_storyboard_reference_contract_supports_independent_state_axes(
         self,
     ) -> None:
-        contract = CREATOR_DOCUMENTS.read_text(encoding="utf-8")
+        contract = localized_contract()
         markdown_examples = re.findall(r"```markdown\n(.*?)```", contract, re.DOTALL)
         reference_states = [
             fields
@@ -302,10 +314,10 @@ class CreatorFirstGoldenTests(unittest.TestCase):
             self.assertEqual(len(orders), len(set(orders)))
             for _, _, raw_path, label, purpose, scope, excluded_scope in references:
                 self.assertTrue(is_portable_project_relative_path(raw_path))
-                self.assertRegex(label, r"[\u4e00-\u9fff]")
+                self.assertRegex(label, r"[А-Яа-яЁё]")
                 self.assertIn(purpose, creator_markdown_check.REF_PURPOSES)
-                self.assertRegex(scope, r"[\u4e00-\u9fff]")
-                self.assertRegex(excluded_scope, r"[\u4e00-\u9fff]")
+                self.assertRegex(scope, r"[А-Яа-яЁё]")
+                self.assertRegex(excluded_scope, r"[А-Яа-яЁё]")
 
         for unsafe_path in (
             "",
@@ -1194,9 +1206,9 @@ class CreatorFirstGoldenTests(unittest.TestCase):
         entries = [
             creator_markdown_check.VisualEntry(category, name, [name])
             for category, name in (
-                ("人物", "许棠"),
-                ("造型", "许棠—深灰旧西装"),
-                ("地点", "旧走廊"),
+                ("人物", "Сюй Тан"),
+                ("造型", "Сюй Тан в тёмно-сером костюме"),
+                ("地点", "Коридор"),
                 ("地点", "教室"),
                 ("道具", "旧书包"),
                 ("人物", "小明"),
@@ -1204,7 +1216,7 @@ class CreatorFirstGoldenTests(unittest.TestCase):
         ]
         shown = re.findall(
             r"^- 出场设定：(.+)$",
-            CREATOR_DOCUMENTS.read_text(encoding="utf-8"),
+            localized_contract(),
             re.MULTILINE,
         )
         self.assertTrue(shown)
@@ -1219,7 +1231,7 @@ class CreatorFirstGoldenTests(unittest.TestCase):
     def test_documented_shot_and_motion_pair_satisfies_the_pairing_rules(self) -> None:
         # A creator copies this pair as the starting shape; if the checker
         # rejects it, the contract contradicts its own validator.
-        contract = CREATOR_DOCUMENTS.read_text(encoding="utf-8")
+        contract = localized_contract()
         examples = re.findall(r"```markdown\n(.*?)```", contract, re.DOTALL)
         shot = next(e for e in examples if e.startswith("## SHOT-EP001-001"))
         motion = next(e for e in examples if e.startswith("## MOTION-EP001-001"))

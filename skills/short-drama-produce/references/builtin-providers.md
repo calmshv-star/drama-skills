@@ -59,7 +59,7 @@
 ```
 
 - **Переменные**. Обязателен `MINIMAX_API_KEY`. Необязательный `MINIMAX_BASE_URL` заменяет HTTPS-адрес `https://api.minimax.io/v1`. Для китайского аккаунта выбери `api.minimaxi.com` с тем же путём `/v1`.
-- **Задача и вызов**. `modality` равен `tts`, результат — один `.mp3` или `.wav` согласно `format`. В `prompt` помести только дословную реплику. Обязательны `model` и готовый `voice_id` из настроек персонажа, записанных `short-drama-assets` в `视觉设定.md`. Необязательны `emotion` (`happy`, `sad`, `angry`, `fearful`, `disgusted`, `surprised`, `neutral`), `speed`, `vol`, `pitch`, `sample_rate`, `bitrate` и `format`. Встроенный адаптер вызывает `POST /t2a_v2` с готовым `voice_id`. Для привязки тембра по загруженной записи выбери видеоадаптер с `reference_audio` или собственный речевой адаптер.
+- **Задача и вызов**. `modality` равен `tts`, результат — один `.mp3` или `.wav` согласно `format`. В `prompt` помести только дословную реплику. Обязательны `model` и готовый `voice_id` из настроек персонажа, записанных `short-drama-assets` в `Визуальные настройки.md`. Необязательны `emotion` (`happy`, `sad`, `angry`, `fearful`, `disgusted`, `surprised`, `neutral`), `speed`, `vol`, `pitch`, `sample_rate`, `bitrate` и `format`. Встроенный адаптер вызывает `POST /t2a_v2` с готовым `voice_id`. Для привязки тембра по загруженной записи выбери видеоадаптер с `reference_audio` или собственный речевой адаптер.
 
 [Официальная справка по синтезу речи MiniMax](https://platform.minimax.io/docs/api-reference/speech-t2a-http).
 
