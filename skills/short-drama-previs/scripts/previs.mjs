@@ -4,6 +4,7 @@ import {basename,dirname,join,resolve} from 'node:path'
 import {lstat,readFile,mkdtemp,rename,rm} from 'node:fs/promises'
 import {compile,sample} from './timeline.mjs'
 import {readSheet,matchSheet} from './sheet.mjs'
+import {checkDirection} from './direction.mjs'
 import {prepareBindings,writeBindings} from './handoff.mjs'
 
 const options=Object.fromEntries(['sheet','out','bindings','only'].map(k=>[k,{type:'string'}]))
@@ -36,7 +37,14 @@ async function main(){
   if((cmd!=='render' && o.only!==undefined) || (cmd==='view' && o.bindings!==undefined) ||
      (cmd==='check' && o.out!==undefined) || (cmd!=='check' && !o.out)) throw Error(usage)
   const plan=compile(JSON.parse(await text(file)))
-  if(o.sheet!==undefined) matchSheet(plan,readSheet(await text(o.sheet)))
+  if(o.sheet!==undefined) {
+    const rows=matchSheet(plan,readSheet(await text(o.sheet)))
+    rows.forEach(({id,title,direction},i)=>{
+      if(!direction)return
+      const shot=plan.shots[i]
+      shot.board={source:{id,title,direction},camera:checkDirection(shot,direction)}
+    })
+  }
   const selected=o.only===undefined?plan.shots:plan.shots.filter(s=>s.id===o.only)
   if(!selected.length)throw Error('Неизвестный план '+o.only)
   for(const shot of plan.shots) {
@@ -50,7 +58,7 @@ async function main(){
   }
   const bindings=o.bindings===undefined?null:await prepareBindings(plan,o.bindings,selected)
   const summary={fps:plan.fps,frames:plan.frames,seconds:plan.frames/plan.fps,
-    shots:plan.shots.map(({id,start,end})=>({id,start,end})),bindings:bindings?.records.length??0}
+    shots:plan.shots.map(({id,start,end,board})=>({id,start,end,...board})),bindings:bindings?.records.length??0}
   if(cmd==='check')return print(summary)
   const out=resolve(o.out), parent=dirname(out)
   await fresh(out)

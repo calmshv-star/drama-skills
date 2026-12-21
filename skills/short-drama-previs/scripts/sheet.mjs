@@ -1,12 +1,31 @@
-// Extract only mechanical timing from author documents. The agent reads the action.
+// Preserve the director's words separately from the mechanical timing of each cut.
+const directionFields = new Map([
+  ['цель', 'purpose'], ['крупность и ракурс', 'angle'], ['камера', 'move'],
+  ['начало', 'begin'], ['действие', 'act'], ['конец', 'finish']
+])
+
+function readDirection(row, line) {
+  const colon = line.indexOf(':')
+  if (colon < 0) return
+  const label = line.slice(0, colon).trim().replace(/^[-*]\s*/, '').replace(/\s+/g, ' ')
+  const key = directionFields.get(label.toLowerCase())
+  if (!key) return
+  const value = line.slice(colon + 1).trim()
+  if (!value) return
+  const direction = row.direction ??= {}
+  direction[key] = direction[key] ? direction[key] + '\n' + value : value
+}
+
 export function readSheet(text) {
   const rows = [], seen = new Set()
   let current, fence, start = 0
   function finish() {
     if (!current) return
-    const {id, title, frames} = current
+    const {id, title, frames, direction} = current
     if (!Number.isSafeInteger(frames) || frames < 1) throw Error(id + ' — нужна длительность в секундах')
-    rows.push({id, title, frames, start, end:start + frames})
+    const row = {id, title, frames, start, end:start + frames}
+    if (direction) row.direction = direction
+    rows.push(row)
     start += frames
     current = undefined
   }
@@ -30,6 +49,8 @@ export function readSheet(text) {
       if (match) {
         if (current.frames !== undefined) throw Error('Две длительности в ' + current.id)
         current.frames = Math.round(Number(match[1].replace(',', '.')) * 24)
+      } else if (current.id.startsWith('SHOT-')) {
+        readDirection(current, line)
       }
     }
   }
@@ -39,13 +60,25 @@ export function readSheet(text) {
 }
 
 export function matchSheet(plan, rows) {
-  let index = 0
-  for (const shot of plan.shots) {
-    while (index < rows.length && rows[index].id !== shot.id) index++
-    if (index >= rows.length) throw Error(shot.id + ' — проверь ID и порядок планов в исходном документе')
-    if (rows[index].frames !== shot.frames) {
-      throw Error(shot.id + ' — в документе ' + rows[index].frames + ' кадров, в сцене ' + shot.frames)
+  // Resolve exact IDs across the whole document before considering another prefix.
+  const positions = new Map()
+  rows.forEach(({id}, index) => {
+    if (positions.has(id)) throw Error('Повторяется план ' + id)
+    positions.set(id, index)
+  })
+  let previous = -1
+  return plan.shots.map(shot => {
+    let index = positions.get(shot.id)
+    if (index === undefined) {
+      const pair = /^(SHOT|MOTION)-(EP\d{3}-\d{3})$/.exec(shot.id)
+      if (pair) index = positions.get((pair[1] === 'SHOT' ? 'MOTION-' : 'SHOT-') + pair[2])
     }
-    index++
-  }
+    if (index === undefined || index <= previous) throw Error(shot.id + ' — проверь ID и порядок планов в исходном документе')
+    const row = rows[index]
+    if (row.frames !== shot.frames) {
+      throw Error(shot.id + ' — в документе ' + row.frames + ' кадров, в сцене ' + shot.frames)
+    }
+    previous = index
+    return row
+  })
 }

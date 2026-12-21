@@ -102,7 +102,7 @@ export async function render(directory,plan,selected){
       }
       await encode(frames(),file,plan.fps)
       const count=await verify(file,plan,shot)
-      report.shots.push({id:shot.id,set:shot.set,start:shot.start,end:shot.end,frames:count,video:'clips/'+shot.id+'.mp4'})
+      report.shots.push({id:shot.id,set:shot.set,start:shot.start,end:shot.end,frames:count,video:'clips/'+shot.id+'.mp4',...shot.board})
       report.frames+=count
       report.warnings.push(...collectRanges(findings))
       console.error(shot.id+' · '+count+' кадров')

@@ -22,6 +22,10 @@ h1{font-size:22px;letter-spacing:-.7px;margin:0;font-weight:600;line-height:1.25
 small,.mono,time{font:12px/1.4 ui-monospace,SFMono-Regular,Consolas,monospace;font-variant-numeric:tabular-nums;color:var(--soft)}
 #slate{color:var(--signal);font-weight:550;letter-spacing:1px}
 #warn{color:var(--orange);font-size:13px}
+#source{border-bottom:1px solid var(--line);font-size:13px;overflow-wrap:anywhere;flex:none}
+#source summary{font-weight:550;cursor:pointer;padding:12px 20px;color:var(--signal)}
+#brief{max-height:min(28dvh,310px);overflow:auto;padding:0 20px 12px;line-height:1.45;white-space:pre-line}
+#brief strong{display:block;color:var(--soft);font-size:11px;font-weight:550;margin-top:8px;letter-spacing:.02em}
 #list{overflow:auto;flex:1}
 button,select{cursor:pointer;border:1px solid #414a4d;background:#232a2c;border-radius:7px;min-height:36px;color:inherit;padding:7px 11px;font:inherit}
 button:hover,select:hover{background:#374144}
@@ -49,6 +53,8 @@ main{min-height:540px}header,footer{padding:10px 12px;gap:8px}
 section{grid-template-columns:100%;grid-template-rows:minmax(0,1fr) auto}
 header strong{font-size:16px}.brand{gap:4px}.brand svg{height:21px}
 #tips,#spec,#counter{display:none}
+#source summary{padding:8px 14px}
+#brief{max-height:18dvh;padding:0 14px 8px}
 #info{padding:8px 14px;gap:2px}h1{font-size:17px}
 #list{display:flex;flex:1 0 auto;overflow-x:auto;border-bottom:1px solid var(--line)}
 #list button{width:auto;flex:none;padding:9px 14px;gap:7px;max-width:80vw;grid-template-columns:auto minmax(0,1fr) auto}
@@ -61,6 +67,7 @@ time{margin-left:auto;font-size:13px}footer{gap:7px}
 <div class="row"><small id="spec"></small><select id="mode" aria-label="Ракурс"><option value="edit">Монтаж</option><option value="overview">Площадка</option></select></div></header>
 <section><div id="screen"><canvas id="canvas" aria-label="3D-площадка"></canvas><div id="error" hidden></div></div>
 <aside><div id="info"><small id="slate"></small><h1 id="title"></h1><small id="lens"></small><div id="warn"></div></div>
+<details id="source" hidden><summary>Раскадровка</summary><div id="brief" tabindex="0"></div></details>
 <nav id="list" aria-label="Планы"></nav>
 <div id="tips">W — площадка · C — удержать ракурс<br>← → по кадру · [ ] обе стороны склейки<br>Пробел — воспроизведение без звука</div></aside></section>
 <footer><div id="timeline"><input id="frame" type="range" min="0" step="1" value="0" aria-label="Кадр"></div>

@@ -19,6 +19,27 @@ const n=x=>String(x).padStart(2,'0')
 const stamp=f=>[Math.floor(f/(60*fps)),Math.floor(f/fps)%60,f%fps].map(n).join(':')
 const names={edge:'Проверь край силуэта',small:'Мало пикселей',missing:'Не виден',unexpected:'Попал в кадр',order:'Проверить стороны',reflectionOnly:'Проверить отражение',directOnly:'Проверить прямой вид'}
 let frame=0,active=-1,playing=false,origin=0,request
+function showBoard(board){
+  const box=$('brief')
+  $('source').hidden=!board
+  box.replaceChildren()
+  if(!board)return
+  const {source,camera}=board
+  const row=(name,value)=>{
+    if(!value)return
+    const label=document.createElement('strong')
+    label.textContent=name
+    box.append(label,document.createTextNode(value))
+  }
+  row(source.id,source.title)
+  const names={purpose:'Цель',angle:'Крупность и ракурс',move:'Камера',begin:'Начало',act:'Действие',finish:'Конец'}
+  for(const [key,name] of Object.entries(names))row(name,source.direction[key])
+  const fmt=x=>String(+x.toFixed(3)).replace('.',',')
+  const range=a=>Array.from(new Set(a.map(fmt))).join('–')
+  const movement=camera.move?'путь камеры '+fmt(camera.distance)+' м':'камера неподвижна'
+  row('В 3D-монтаже',range(camera.mm)+' мм · высота '+range(camera.height)+' м · '+movement)
+  box.scrollTop=0
+}
 function go(f) {
   frame=Math.min(frames-1,Math.max(0,f))
   let state=sample(plan,frame)
@@ -37,6 +58,7 @@ function go(f) {
       mode.options[i+2].disabled=shots[i].set!==shot.set
     })
     buttons[active].button.scrollIntoView({block:'nearest',inline:'nearest'})
+    showBoard(shot.board)
     $('title').textContent=shot.title
     $('slate').textContent='ПЛАН '+n(index+1)+' / '+n(shots.length)
   }
@@ -97,7 +119,7 @@ $('back').onclick=()=>seek(frame-1)
 $('next').onclick=()=>seek(frame+1)
 window.addEventListener('keydown',e=>{
   if(e.ctrlKey||e.altKey||e.metaKey||e.target===mode)return
-  if(e.code==='Space' && e.target.tagName==='BUTTON')return
+  if(e.code==='Space' && ['BUTTON','SUMMARY'].includes(e.target.tagName))return
   const actions={
     Space:play,ArrowLeft:()=>seek(frame-1),ArrowRight:()=>seek(frame+1),
     KeyW:()=>{mode.value=mode.value==='overview'?'edit':'overview';go(frame)},
