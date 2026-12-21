@@ -1121,7 +1121,7 @@ class CrossSkillRuleTierParityTests(unittest.TestCase):
             for rule_id, (tier, owners) in registry.items()
             if any(Path(owner).parts[1] != "short-drama-review" for owner in owners)
         }
-        self.assertEqual(len(upstream), 100)
+        self.assertEqual(len(upstream), 103)
 
         rule_token_re = re.compile(r"(?<![A-Z0-9-])([A-Z]{3}-\d{2})(?![A-Z0-9-])")
         tier_re = re.compile(

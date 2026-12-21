@@ -7,7 +7,7 @@
 <h1 align="center">Drama Skills</h1>
 
 <p align="center">
-  <b>An AI short-drama creation workflow for screenwriters, motion-comic studios, and directors: twelve skills that take an idea or a source novel to episode scripts, storyboards, image/video prompts, and a finished cut.</b>
+  <b>An AI short-drama creation workflow for screenwriters, motion-comic studios, and directors: thirteen skills that take an idea or a source novel to episode scripts, storyboards, image/video prompts, and a finished cut.</b>
 </p>
 
 <p align="center">
@@ -23,7 +23,7 @@
 <p align="center">
   <a href="https://github.com/zenstory-ai/drama-skills/stargazers"><img alt="Stars" src="https://img.shields.io/github/stars/zenstory-ai/drama-skills?style=flat-square&color=22D3EE&logo=github&logoColor=white&label=Stars"></a>
   <a href="https://github.com/zenstory-ai/drama-skills/releases/latest"><img alt="Release" src="https://img.shields.io/github/v/release/zenstory-ai/drama-skills?style=flat-square&color=081431&label=Release"></a>
-  <img alt="Skills 12" src="https://img.shields.io/badge/Skills-12-081431?style=flat-square">
+  <img alt="Skills 13" src="https://img.shields.io/badge/Skills-13-081431?style=flat-square">
   <a href="https://www.python.org/"><img alt="Python 3.9%2B" src="https://img.shields.io/badge/Python-3.9%2B-3776AB?style=flat-square&logo=python&logoColor=white"></a>
   <a href="https://github.com/zenstory-ai/drama-skills/actions/workflows/ci.yml"><img alt="CI" src="https://img.shields.io/github/actions/workflow/status/zenstory-ai/drama-skills/ci.yml?style=flat-square&label=CI"></a>
   <a href="./LICENSE"><img alt="License MIT" src="https://img.shields.io/badge/License-MIT-1F6FEB?style=flat-square"></a>
@@ -35,7 +35,7 @@
 
 ## What it is
 
-Drama Skills covers the AI short-drama and motion-comic pipeline from idea or source novel to finished cut: **source analysis → episode script → visual design → image prompts and storyboard → video prompts → confirmed production → editing → review**. It installs as 12 skills into the coding agent you already use (Claude Code, Codex, Antigravity, or any runtime supporting the Agent Skill spec) and writes with that agent's model.
+Drama Skills covers the AI short-drama and motion-comic pipeline from idea or source novel to finished cut: **source analysis → episode script → visual design → image prompts and storyboard → video prompts → confirmed production → editing → review**. It installs as 13 skills into the coding agent you already use (Claude Code, Codex, Antigravity, or any runtime supporting the Agent Skill spec) and writes with that agent's model.
 
 These skills grew out of our motion-comic studio's production line: after more than a thousand AI short-drama and motion-comic projects since 2025, a nearly 80,000-line all-in-one GUI could no longer keep up with model iteration, so we distilled our workflows and prompt craft into plain-file agent skills and kept only the generation queue in-house.
 
@@ -54,7 +54,7 @@ Prerequisite: Claude Code, Codex, Antigravity, or another coding agent supportin
 npx skills add zenstory-ai/drama-skills -y -g
 ```
 
-`-g` installs globally (omit it to install into the current directory only); **re-run the same command to update**. The 7 script-backed skills require **Python 3.9 or newer** (the other 5 documentation-only skills have no runtime prerequisites); `short-drama-edit` (rendering cuts) and `short-drama-breakdown` (benchmark video measurement and reverse-engineering) also need `ffmpeg` / `ffprobe` on `PATH`; optional Remotion complex screen-text panels or dynamic-subtitle overlays additionally need `Node.js` / `npm` / `npx` (plain title cards support `--screen-text-mode` `ffmpeg` fallback without Node/Remotion).
+`-g` installs globally (omit it to install into the current directory only); **re-run the same command to update**. The 7 Python-based skills require **Python 3.9 or newer** (the 5 documentation-only skills have no runtime prerequisites); `short-drama-edit` (rendering cuts) and `short-drama-breakdown` (benchmark video measurement and reverse-engineering) also need `ffmpeg` / `ffprobe` on `PATH`; optional Remotion complex screen-text panels or dynamic-subtitle overlays additionally need `Node.js` / `npm` / `npx` (plain title cards support `--screen-text-mode` `ffmpeg` fallback without Node/Remotion).
 
 On platforms that import skills directly from a GitHub URL (such as WorkBuddy; see the [community walkthrough](https://zhuanlan.zhihu.com/p/2088046501696222384) in Chinese), you can tell your agent:
 
@@ -87,7 +87,7 @@ for skill in skills/*; do
 done
 ```
 
-Each skill directory is standalone; link only the directories you need. `short-drama` provides project setup, stage routing, and the local creator workspace. To scope skills to a single project in Antigravity, link them into `<project>/.agents/skills/` instead (opening a clone of this repository in Antigravity loads all 12 skills automatically via `.agents/skills.json`); in Antigravity CLI (`agy`), run `/skills reload` after adding symlinks.
+Each skill directory is standalone; link only the directories you need. `short-drama` provides project setup, stage routing, and the local creator workspace. To scope skills to a single project in Antigravity, link them into `<project>/.agents/skills/` instead (opening a clone of this repository in Antigravity loads all 13 skills automatically via `.agents/skills.json`); in Antigravity CLI (`agy`), run `/skills reload` after adding symlinks.
 
 </details>
 
@@ -120,6 +120,7 @@ Use $short-drama-assets to organize character, location, and prop settings from 
 When the overall visual style needs alignment, optionally use $short-drama for Look Development
 Use $short-drama-image-prompts to write reference prompts for finalized characters, locations, and props
 Use $short-drama-storyboard to break EP001 into shots and write first-frame prompts
+Use $short-drama-previs to stage the episode in Three.js, check camera cuts and props, and export silent motion guides
 Use $short-drama-video-prompts to turn each shot into a video prompt (optionally grouping short adjacent shots into GROUP-* multi-shot prompts)
 # When targeting a specific video model with cross-shot consistency, state how references are bound:
 Use $short-drama-video-prompts to write EP001's video prompts for MiniMax H3; bind existing character, location, prop, and start-frame images in the project, list any missing ones, and do not fall back to text-to-video
@@ -204,7 +205,7 @@ ERROR: SHOT-EP001-003: 分镜时长 2 秒与视频提示词 3 秒不一致；视
 
 Line 1 flags that `出场设定` references a character name (`周博森`) that does not exist in `视觉设定.md`. Line 2 catches a duration mismatch between the 2-second storyboard shot and the 3-second video prompt.
 
-## The twelve skills
+## The thirteen skills
 
 Invoke only the stages you need: text-only handoffs can stop at any stage, any existing draft can be reviewed on its own, and static motion comics go straight from first-frame images and voice-over to production and editing.
 
@@ -246,6 +247,7 @@ flowchart LR
 | `short-drama-assets` | Characters and wardrobe variants, locations and camera angles, prop state changes, voice notes, and continuity locks |
 | `short-drama-image-prompts` | Lookdev style frames, character/location/prop reference prompts, and targeted image edits |
 | `short-drama-storyboard` | Scene staging and multi-angle comparisons, script-to-shot breakdown, start/end frames, and first/end-frame prompts |
+| [`short-drama-previs`](skills/short-drama-previs/SKILL.md) | Local Three.js camera blocking, prop continuity, reflection checks, a self-contained viewer and silent MP4 guides for Cinema. Requires Node.js 22+, npm, Chrome, FFmpeg and ffprobe. |
 | `short-drama-video-prompts` | Single-shot motion, multi-character staging and eyeline shifts, camera moves, sound, `GROUP-*` multi-shot groups, pickup notes, and cross-shot music cues |
 | `short-drama-produce` | Preview single or batched image/video (including `GROUP-*` groups)/voice/music jobs, run provider APIs after explicit confirmation with resume support, and archive outputs; built-in profiles for Seedance, OpenAI GPT Image, and MiniMax H3 / Speech / Music |
 | `short-drama-edit` | Select usable ranges from single shots or `GROUP-*` clips, record in/out rationale, verify dialogue, burn subtitles, normalize loudness, and render finished episodes |

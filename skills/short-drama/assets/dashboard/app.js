@@ -68,6 +68,7 @@ const OWNER_SECTIONS = {
   "short-drama-write": "story",
   "short-drama-assets": "cast",
   "short-drama-image-prompts": "prompts",
+  "short-drama-previs": "storyboard",
   "short-drama-storyboard": "storyboard",
   "short-drama-video-prompts": "prompts",
   "short-drama-produce": "production",

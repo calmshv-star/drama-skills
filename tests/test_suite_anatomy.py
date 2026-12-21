@@ -16,6 +16,7 @@ EXPECTED_SKILLS = {
     "short-drama-assets",
     "short-drama-image-prompts",
     "short-drama-storyboard",
+    "short-drama-previs",
     "short-drama-video-prompts",
     "short-drama-produce",
     "short-drama-edit",
@@ -228,6 +229,7 @@ class SuiteAnatomyTests(unittest.TestCase):
             "short-drama-novel-analyze": {"scripts/novel_index.py"},
             "short-drama-produce": {"scripts/production_tool.py"},
             "short-drama-edit": {"scripts/edit_tool.py"},
+            "short-drama-previs": {"scripts/previs.mjs"},
             "short-drama-breakdown": {"scripts/breakdown_tool.py"},
         }
         for skill, validator_links in expected.items():

@@ -20,6 +20,7 @@ EXPECTED_SKILLS = {
     "short-drama-assets",
     "short-drama-image-prompts",
     "short-drama-storyboard",
+    "short-drama-previs",
     "short-drama-video-prompts",
     "short-drama-produce",
     "short-drama-edit",

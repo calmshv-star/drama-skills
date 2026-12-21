@@ -1,0 +1,12 @@
+{
+  "name":"short-drama-previs",
+  "private":true,
+  "description":"Local Three.js blocking and silent motion references",
+  "license":"MIT",
+  "engines":{"node":">=22"},
+  "dependencies":{
+    "esbuild":"0.28.2",
+    "playwright-core":"1.66.1",
+    "three":"0.188.0"
+  }
+}

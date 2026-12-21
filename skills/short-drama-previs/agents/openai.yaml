@@ -1,0 +1,4 @@
+interface:
+  display_name: "Постановка в Three.js"
+  short_description: "3D-превиз, движение камеры и чистые клипы для видео"
+  default_prompt: "С помощью $short-drama-previs собери по раскадровке связный 3D-превиз. Проверь ось, реквизит и стыки, выгрузи немые MP4."

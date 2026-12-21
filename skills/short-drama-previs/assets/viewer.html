@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="ru"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Постановка · Three.js</title>
+<style>
+*{box-sizing:border-box}
+:root{color-scheme:dark;--base:#111516;--plate:#1b2022;--line:#343c3e;--text:#f4f4ee;--soft:#aab8bc;--signal:#ddf48c;--orange:#ffc77a}
+body{margin:0;background:var(--base);color:var(--text);font:15px/1.45 system-ui,-apple-system,sans-serif}
+main{width:min(100%,1600px);height:100dvh;min-height:500px;display:grid;grid-template-rows:auto minmax(0,1fr) auto;margin:auto}
+header,footer,.row{display:flex;align-items:center;gap:12px}
+header,footer{padding:16px 24px}
+header{border-bottom:1px solid var(--line);justify-content:space-between}
+header strong{font-size:19px;letter-spacing:-.4px}
+.brand{color:var(--signal);display:flex;align-items:center;gap:8px}
+.brand svg{height:25px;stroke:currentColor;fill:none;stroke-width:1.55}
+section{min-height:0;display:grid;grid-template-columns:minmax(0,1fr) min(33%,384px)}
+#screen{position:relative;display:grid;place-items:center;min-height:0;min-width:0;background:radial-gradient(ellipse at center,#252d30,#151a1b)}
+canvas{position:absolute;max-width:96%;max-height:96%;background:#151919;box-shadow:0 12px 42px #0005}
+aside{display:flex;flex-direction:column;min-height:0;min-width:0;background:#1a1f21;border-left:1px solid var(--line)}
+#info{padding:20px;display:grid;gap:6px;border-bottom:1px solid var(--line);overflow-wrap:anywhere}
+h1{font-size:22px;letter-spacing:-.7px;margin:0;font-weight:600;line-height:1.25}
+small,.mono,time{font:12px/1.4 ui-monospace,SFMono-Regular,Consolas,monospace;font-variant-numeric:tabular-nums;color:var(--soft)}
+#slate{color:var(--signal);font-weight:550;letter-spacing:1px}
+#warn{color:var(--orange);font-size:13px}
+#list{overflow:auto;flex:1}
+button,select{cursor:pointer;border:1px solid #414a4d;background:#232a2c;border-radius:7px;min-height:36px;color:inherit;padding:7px 11px;font:inherit}
+button:hover,select:hover{background:#374144}
+button:focus-visible,select:focus-visible,input:focus-visible{outline:2px solid var(--signal);outline-offset:-2px}
+select{max-width:min(38vw,320px)}
+#list button{border:0;border-bottom:1px solid var(--line);border-radius:0;text-align:left;width:100%;display:grid;gap:10px;grid-template-columns:24px minmax(0,1fr) auto;padding:15px 20px;align-items:center;background:transparent}
+#list button span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#list button:hover{background:#2b3133}
+#list button[aria-current=true]{background:#313b32;box-shadow:inset 3px 0 var(--signal)}
+#list button[aria-current=true] small{color:var(--signal)}
+#tips{font-size:12px;color:var(--soft);border-top:1px solid var(--line);padding:14px 20px}
+footer{border-top:1px solid var(--line);flex-wrap:wrap}
+#timeline{width:100%;height:28px;display:flex;gap:3px;position:relative;align-items:center}
+#timeline i{height:12px;background:#495458;border-radius:3px}
+#timeline i.on{background:#a4bc6b}
+#frame{position:absolute;inset:0;width:100%;height:28px;margin:0;appearance:none;background:transparent;cursor:pointer}
+#frame::-webkit-slider-thumb{appearance:none;width:4px;height:26px;background:#fff;border-radius:2px;box-shadow:0 0 0 1px #0003}
+#frame::-moz-range-thumb{width:4px;height:26px;background:#fff;border:none}
+#frame::-moz-range-track{background:transparent}
+#play{background:var(--signal);font-weight:650;color:#18210e;width:98px;border-color:transparent}
+time{font-size:15px;color:var(--text)}#counter{margin-left:auto}
+#error{position:absolute;max-width:88%;padding:20px;background:#131819;color:var(--orange)}
+@media(max-width:710px){
+main{min-height:540px}header,footer{padding:10px 12px;gap:8px}
+section{grid-template-columns:100%;grid-template-rows:minmax(0,1fr) auto}
+header strong{font-size:16px}.brand{gap:4px}.brand svg{height:21px}
+#tips,#spec,#counter{display:none}
+#info{padding:8px 14px;gap:2px}h1{font-size:17px}
+#list{display:flex;flex:1 0 auto;overflow-x:auto;border-bottom:1px solid var(--line)}
+#list button{width:auto;flex:none;padding:9px 14px;gap:7px;max-width:80vw;grid-template-columns:auto minmax(0,1fr) auto}
+#list button span{font-size:13px}select{font-size:13px;max-width:49vw}
+button{padding:6px 10px;min-height:32px}#play{width:74px;font-size:13px}
+time{margin-left:auto;font-size:13px}footer{gap:7px}
+}
+</style></head><body><main>
+<header><div class="brand"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 1 22 6v12l-10 5-10-5V6zM2 6l10 5 10-5M12 11v12"/></svg><strong>Постановка</strong></div>
+<div class="row"><small id="spec"></small><select id="mode" aria-label="Ракурс"><option value="edit">Монтаж</option><option value="overview">Площадка</option></select></div></header>
+<section><div id="screen"><canvas id="canvas" aria-label="3D-площадка"></canvas><div id="error" hidden></div></div>
+<aside><div id="info"><small id="slate"></small><h1 id="title"></h1><small id="lens"></small><div id="warn"></div></div>
+<nav id="list" aria-label="Планы"></nav>
+<div id="tips">W — площадка · C — удержать ракурс<br>← → по кадру · [ ] обе стороны склейки<br>Пробел — воспроизведение без звука</div></aside></section>
+<footer><div id="timeline"><input id="frame" type="range" min="0" step="1" value="0" aria-label="Кадр"></div>
+<button id="play">Смотреть</button><button id="back" aria-label="Предыдущий кадр">←</button><button id="next" aria-label="Следующий кадр">→</button>
+<time id="clock"></time><small id="counter"></small></footer>
+</main>
+<script id="data" type="application/json"><!--SCENE--></script>
+<script>window.addEventListener("error",event=>{const message=document.getElementById("error");message.textContent="Не удалось показать сцену. Откройте в браузере с WebGL 2. "+event.message;message.hidden=false})</script>
+<script><!--PLAYER--></script>
+</body></html>
