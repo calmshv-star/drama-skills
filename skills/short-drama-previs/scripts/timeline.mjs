@@ -2,7 +2,8 @@
 const idPattern = /^[A-Za-z0-9_-]{1,60}$/
 const reservedFile = /^(con|prn|aux|nul|com[1-9]|lpt[1-9])$/i
 const color = value => typeof value === 'string' && /^#[0-9a-f]{6}$/i.test(value)
-const vector = value => Array.isArray(value) && value.length === 3 && value.every(Number.isFinite)
+const vector = value => Array.isArray(value) && value.length === 3 &&
+  Number.isFinite(value[0]) && Number.isFinite(value[1]) && Number.isFinite(value[2])
 const positive = value => Number.isFinite(value) && value > 0
 const frameNumber = n => Number.isSafeInteger(n) && n >= 0
 
@@ -38,6 +39,23 @@ const keyFields = {
   box: ['p', 'yaw', 'visible', 'color'],
   mirror: ['p', 'yaw', 'visible', 'color'],
   line: ['points', 'visible', 'color'],
+  cloth: ['rows', 'visible', 'color'],
+}
+
+function validateRows(rows, previous, path) {
+  requireValue(Array.isArray(rows) && rows.length >= 2 && rows.length <= 20,
+    path, 'для ткани нужны от 2 до 20 рядов')
+  const width = rows[0]?.length
+  requireValue(width >= 2 && width <= 32, path, 'в каждом ряду должно быть от 2 до 32 узлов')
+  requireValue(!previous || (rows.length === previous.length && width === previous[0].length),
+    path, 'число рядов и узлов ткани должно совпадать во всех ключах')
+  for (const [i, row] of rows.entries()) {
+    const rowPath = path + '[' + i + ']'
+    requireValue(Array.isArray(row) && row.length === width, rowPath, 'нужна прямоугольная сетка ткани')
+    for (const [j, point] of row.entries()) {
+      requireValue(vector(point), rowPath + '[' + j + ']', 'нужны три конечные координаты узла')
+    }
+  }
 }
 
 function track(keys, kind, frames, where, defaults = {}) {
@@ -60,6 +78,8 @@ function track(keys, kind, frames, where, defaults = {}) {
         requireValue(Array.isArray(key.points) && key.points.length >= 2 && key.points.every(vector) &&
           (!i || key.points.length === prior.points.length), path + '.points',
           'нужно одинаковое число трёхмерных точек, от двух в каждом ключе')
+      } else if (kind === 'cloth') {
+        validateRows(key.rows, prior.rows, path + '.rows')
       } else {
         requireValue(vector(key.p) && Number.isFinite(key.yaw), path, 'проверь p и yaw')
         if (kind === 'actor') requireValue(positive(key.height), path + '.height', 'нужна положительная высота')
@@ -80,16 +100,17 @@ function compileSet(set, frames) {
   for (const obj of set.objects) {
     const { kind } = obj
     const name = path + '.objects.' + obj.id
-    requireValue(['actor', 'box', 'line', 'mirror'].includes(kind), name, 'неизвестный тип объекта')
-    const allowed = ['id', 'kind', 'keys', 'color', kind === 'line' ? 'radius' : 'size']
-    if (kind === 'box' || kind === 'line') allowed.push('parent')
+    requireValue(['actor', 'box', 'line', 'mirror', 'cloth'].includes(kind), name, 'неизвестный тип объекта')
+    const allowed = ['id', 'kind', 'keys', 'color']
+    if (kind !== 'cloth') allowed.push(kind === 'line' ? 'radius' : 'size')
+    if (kind === 'box' || kind === 'line' || kind === 'cloth') allowed.push('parent')
     fields(obj, allowed, name)
     requireValue(color(obj.color), name + '.color', 'нужен цвет #rrggbb')
     if ('parent' in obj) requireValue(actors.has(obj.parent), name + '.parent', 'укажи ID актёра на этой площадке')
     const defaults = { visible: true, color: obj.color }
     if (kind === 'line') {
       requireValue(positive(obj.radius), name + '.radius', 'нужен положительный радиус')
-    } else {
+    } else if (kind !== 'cloth') {
       requireValue(vector(obj.size) && obj.size.every(positive), name + '.size', 'нужны три положительных размера')
       defaults.yaw = 0
       if (kind === 'actor') defaults.height = obj.size[1]
@@ -227,6 +248,8 @@ function pose(obj, frame) {
   if (obj.kind === 'line') {
     result.points = a.points.map((p, i) => mix3(p, b.points[i], u))
     result.radius = obj.radius
+  } else if (obj.kind === 'cloth') {
+    result.rows = a.rows.map((row, i) => row.map((p, j) => mix3(p, b.rows[i][j], u)))
   } else {
     result.p = mix3(a.p, b.p, u)
     result.size = obj.size.slice()
@@ -243,6 +266,7 @@ function attach(child, base) {
   const [dx, dy, dz] = base.p
   const world = ([x, y, z]) => [dx + c*x + s*z, dy + y, dz + c*z - s*x]
   if (child.kind === 'line') child.points = child.points.map(world)
+  else if (child.kind === 'cloth') child.rows = child.rows.map(row => row.map(world))
   else {
     child.p = world(child.p)
     child.yaw += base.yaw

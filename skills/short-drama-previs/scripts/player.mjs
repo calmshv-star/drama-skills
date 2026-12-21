@@ -17,7 +17,7 @@ new ResizeObserver(resize).observe($('screen'))
 const world=createWorld(canvas,plan)
 const n=x=>String(x).padStart(2,'0')
 const stamp=f=>[Math.floor(f/(60*fps)),Math.floor(f/fps)%60,f%fps].map(n).join(':')
-const names={small:'Мало пикселей',missing:'Не виден',unexpected:'Попал в кадр',order:'Проверить стороны',reflectionOnly:'Проверить отражение',directOnly:'Проверить прямой вид'}
+const names={edge:'Проверь край силуэта',small:'Мало пикселей',missing:'Не виден',unexpected:'Попал в кадр',order:'Проверить стороны',reflectionOnly:'Проверить отражение',directOnly:'Проверить прямой вид'}
 let frame=0,active=-1,playing=false,origin=0,request
 function go(f) {
   frame=Math.min(frames-1,Math.max(0,f))

@@ -63,11 +63,79 @@ function shadedBox() {
     return box
 }
 
+// A spline through each row followed by one down each interpolated column.
+// Both sampling grids land on every knot, including attachments at the hem.
+function fabric(rows) {
+    function spline(n) {
+        const points = Array.from({ length: n }, () => new T.Vector3())
+        const curve = n === 2 ? new T.LineCurve3(...points) : new T.CatmullRomCurve3(points, false, 'catmullrom')
+        const steps = (n - 1) * T.MathUtils.clamp(Math.floor(144 / (n - 1)), 8, 16)
+        return { points, curve, steps }
+    }
+    const across = rows.map(row => spline(row.length)), down = spline(rows.length)
+    const w = across[0].steps, h = down.steps
+    const geometry = new T.PlaneGeometry(1, 1, w, h)
+    const position = geometry.getAttribute('position').setUsage(T.DynamicDrawUsage)
+    const sample = new T.Vector3()
+
+    // World-space light stays fixed across cuts. A soft grazing highlight
+    // separates graphite folds even when the base pigment is nearly black.
+    const material = new T.ShaderMaterial({
+        side: T.DoubleSide,
+        uniforms: { tint: { value: new T.Color() } },
+        vertexShader: `
+            varying vec3 face, towardEye;
+            varying float hem;
+            void main() {
+                face = normal;
+                towardEye = cameraPosition - position;
+                hem = uv.y;
+                gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+            }`,
+        fragmentShader: `
+            uniform vec3 tint;
+            varying vec3 face, towardEye;
+            varying float hem;
+            void main() {
+                vec3 n = normalize(face) * (gl_FrontFacing ? 1.0 : -1.0);
+                float key = smoothstep(-0.45, 0.95, dot(n, normalize(vec3(-0.85, 0.52, 0.45))));
+                float edge = 1.0 - abs(dot(n, normalize(towardEye)));
+                vec3 light = tint * (0.28 + 1.12 * key + 0.14 * n.y);
+                light += vec3(0.009 * key * key + 0.018 * edge * edge);
+                light *= 0.82 + 0.18 * smoothstep(0.01, 0.024, hem);
+                gl_FragColor = vec4(light, 1.0);
+                #include <colorspace_fragment>
+            }`,
+    })
+
+    function update(o) {
+        material.uniforms.tint.value.set(o.color)
+        o.rows.forEach((row, i) => row.forEach((p, j) => across[i].points[j].fromArray(p)))
+        for (let x = 0; x <= w; x++) {
+            across.forEach(({ curve }, i) => curve.getPoint(x / w, down.points[i]))
+            for (let y = 0; y <= h; y++) {
+                down.curve.getPoint(y / h, sample)
+                position.setXYZ(y * (w + 1) + x, sample.x, sample.y, sample.z)
+            }
+        }
+        position.needsUpdate = true
+        geometry.computeVertexNormals()
+        geometry.computeBoundingBox()
+        geometry.computeBoundingSphere()
+    }
+    return { material, geometry, update }
+}
+
+function topology(o) {
+    return o.kind === 'cloth' ? [o.rows.length, o.rows[0].length].join('x') : o.points?.length
+}
+
 function createObject(spec, index, shapes, camera) {
     const root = new T.Group()
-    const paint = new T.MeshBasicMaterial({ vertexColors: spec.kind !== 'line' })
+    const cloth = spec.kind === 'cloth' ? fabric(spec.rows) : null
+    const paint = cloth?.material ?? new T.MeshBasicMaterial({ vertexColors: spec.kind !== 'line' })
     const code = index + 1
-    const mask = new T.MeshBasicMaterial()
+    const mask = new T.MeshBasicMaterial({ side: paint.side })
     mask.color.setRGB((code & 255) / 255, (code >> 8) / 255, 0)
     const meshes = []
     function add(shape) {
@@ -77,7 +145,8 @@ function createObject(spec, index, shapes, camera) {
         return mesh
     }
     let glass
-    if (spec.kind === 'line') {
+    if (cloth) add(cloth.geometry)
+    else if (spec.kind === 'line') {
         for (let i = 1; i < spec.points.length; i++) add(shapes.rod)
     } else {
         add(shapes.box)
@@ -99,6 +168,7 @@ function createObject(spec, index, shapes, camera) {
     function update(o, width, height, overview) {
         root.visible = o.visible
         if (!root.visible) return
+        if (cloth) return cloth.update(o)
         paint.color.set(o.color)
         if (o.kind === 'line') {
             meshes.forEach((rod, i) => {
@@ -141,9 +211,10 @@ function createObject(spec, index, shapes, camera) {
     function dispose() {
         paint.dispose()
         mask.dispose()
+        cloth?.geometry.dispose()
         glass?.dispose()
     }
-    return { root, update, measure, dispose, kind: spec.kind, count: spec.points?.length }
+    return { root, update, measure, dispose, kind: spec.kind, topology: topology(spec) }
 }
 
 // Orthographic plan view. The center line and two field-of-view rays are
@@ -210,7 +281,7 @@ export function createWorld(canvas, plan) {
         }
         const { objects, background } = state
         if (set !== state.set || nodes.length !== objects.length ||
-            nodes.some((n, i) => n.kind !== objects[i].kind || n.count !== objects[i].points?.length)) {
+            nodes.some((n, i) => n.kind !== objects[i].kind || n.topology !== topology(objects[i]))) {
             clear()
             set = state.set
             nodes = objects.map((o, i) => createObject(o, i, shapes, camera))

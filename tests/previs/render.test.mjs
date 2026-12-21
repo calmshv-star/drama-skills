@@ -27,6 +27,7 @@ test('render frame-accurate muted guides, verify a cut and send only visible nam
   run(dir,'render','stage.json','--out',out,'--bindings','links.json')
   const report=json(join(out,'review.json'))
   assert.equal(report.frames,240)
+  assert.ok(!report.warnings.some(w=>w.kind==='edge'))
   assert.ok(report.warnings.some(w=>w.id==='tech' && w.from===2 && w.to===5))
   assert.equal(json(join(out,'h3.json')).length,3)
   for(const s of stage.shots){

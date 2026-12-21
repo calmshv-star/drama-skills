@@ -96,7 +96,7 @@ export async function render(directory,plan,selected){
           if(!image.length) throw Error('Пустой кадр '+shot.id+' '+local)
           if(local===0) await writeFile(join(review,shot.id+'-first.png'),image)
           if(local===shot.frames-1) await writeFile(join(review,shot.id+'-last.png'),image)
-          findings.push(...reviewFrame(shot,local,stats))
+          findings.push(...reviewFrame(shot,local,stats,plan))
           yield image
         }
       }

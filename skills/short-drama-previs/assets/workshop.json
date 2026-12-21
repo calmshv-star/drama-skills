@@ -27,8 +27,8 @@
   ]}],
   "shots":[
     {"id":"MOTION-EP008-021","title":"Ключ на клемме","set":"shop","frames":72,
-     "camera":[{"at":0,"eye":[-0.1,1.16,2.1],"look":[-0.083,0.74,0.15],"mm":48}],
-     "expect":{"visible":["tech","key","lead","light"],"leftOf":[["tech","key"]]}},
+     "camera":[{"at":0,"eye":[-0.25,1.16,2.1],"look":[-0.218,0.74,0.15],"mm":48}],
+     "expect":{"visible":["tech","key","lead","light"],"hidden":["chief"],"leftOf":[["tech","key"]]}},
     {"id":"MOTION-EP008-022","title":"Взгляд в зеркало","set":"shop","frames":72,
      "camera":[{"at":0,"eye":[2.25,1.57,0.98],"look":[0.55,1.475,-1.80],"mm":108}],
      "expect":{"reflectionOnly":["chief"],"hidden":["tech","key"]}},

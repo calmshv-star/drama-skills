@@ -179,3 +179,109 @@ test('overhead tracking keeps screen sides through the vertical on direct and re
     }
     assert.equal((await render(state)).seen.performer.x,.5)
 })
+
+// A small hanging banner. At z = 0 this lens gives exactly 100 pixels per metre.
+const banner = { id: 'banner', kind: 'cloth', color: '#24262a', visible: true, rows: [
+    [[-.8, 1.8, 0], [0, 1.8, 0], [.8, 1.8, 0]],
+    [[-.55, 1.1, 0], [0, 1.1, 0], [.55, 1.1, 0]],
+    [[-.8, .4, 0], [0, .1, 0], [.8, .4, 0]],
+] }
+const hanging = { ...state, background: '#e8e4de',
+    camera: { ...camera, eye: [0, 1, 3.6] }, objects: [banner] }
+const pleated = { ...banner, rows: [1.7, .3].map(y =>
+    [0, -.2, .12, -.2, 0].map((z, i) => [(i - 2) * .4, y, z])) }
+
+async function readBanner() {
+    return page.evaluate(() => {
+        const surface = document.createElement('canvas')
+        surface.width = canvas.width
+        surface.height = canvas.height
+        const ctx = surface.getContext('2d')
+        ctx.drawImage(canvas, 0, 0)
+        const data = ctx.getImageData(0, 0, canvas.width, canvas.height).data
+        const channel = (x, y) => data[(y * canvas.width + x) * 4]
+        const base = x => {
+            for (let y = canvas.height - 1; y >= 0; y--) if (channel(x, y) < 120) return y + 1
+            return -1
+        }
+        const row = y => Array.from({ length: canvas.width }, (_, x) => channel(x, y))
+        return { edge: [28, 68, 108, 148, 187].map(base), left: row(170).findIndex(r => r < 120),
+            tones: row(180).slice(56, 160) }
+    })
+}
+
+test('curved cloth reaches its anchors exactly and interpolates both edges smoothly', async () => {
+    const frame = await render(hanging)
+    assert.deepEqual(Object.keys(frame.seen), ['banner'])
+    assert.ok(frame.seen.banner.pixels > 18000)
+    const { edge, left, tones } = await readBanner()
+    // The hem passes through all three knots, bending below the straight
+    // chord (255) on the way to its center, with no wireframe on flat fabric.
+    for (const [i, y] of [240, 259, 270, 259, 240].entries())
+        assert.ok(Math.abs(edge[i] - y) <= 1, 'hem at ' + i + ': ' + edge[i])
+    assert.ok(Math.abs(left - 53) <= 1)
+    assert.ok(Math.max(...tones) - Math.min(...tones) <= 1)
+})
+
+test('dark pleats are smoothly shaded, visible from both sides and share a single mask', async () => {
+    const scene = { ...hanging, objects: [pleated] }
+    for (const distance of [3.6, -3.6]) {
+        const shot = { ...scene, camera: { ...camera, eye: [0, 1, distance] } }
+        const { seen, hash } = await render(shot)
+        assert.deepEqual(Object.keys(seen), ['banner'])
+        assert.ok(seen.banner.directPixels > 18000)
+        const { tones } = await readBanner()
+        assert.ok(Math.max(...tones) - Math.min(...tones) >= 12)
+        assert.ok(Math.max(...tones) < 90)
+        assert.ok(tones.slice(1).every((v, i) => Math.abs(v - tones[i]) < 10))
+        assert.equal((await render(shot, {})).hash, hash)
+    }
+})
+
+test('cloth moves through frustum and mirror without stale bounds or stale grid sizes', async () => {
+    const offset = (dx, dz) => ({ ...pleated,
+        rows: pleated.rows.map(row => row.map(([x, y, z]) => [x + dx, y, z + dz])) })
+    const front = { ...hanging, objects: [pleated] }
+    const first = await render(front)
+    const overhead = await render(front, { overview: true })
+    const out = { ...front, objects: [offset(50, 0)] }
+    assert.equal((await render(out)).seen.banner, undefined)
+    await render(out, { overview: true })
+    assert.equal((await render(front, { overview: true })).hash, overhead.hash)
+    assert.deepEqual(await render(front), first)
+    assert.equal((await render({ ...front, objects: [{ ...pleated, visible: false }] })).seen.banner, undefined)
+    const reflected = await render({ ...view, objects: [mirror, offset(0, 4)] })
+    assert.equal(reflected.seen.banner.directPixels, 0)
+    assert.ok(reflected.seen.banner.reflectedPixels > 4300)
+    const square = { ...banner, rows: banner.rows.filter((_, i) => i !== 1)
+        .map(row => row.filter((_, i) => i !== 1)) }
+    const flat = await render({ ...hanging, objects: [square] })
+    assert.equal(flat.seen.banner.pixels, 160 * 140)
+    await render(hanging)
+    assert.deepEqual(await render(front), first)
+})
+
+test('a moving lower corner remains joined to a separately measured cord', async () => {
+    for (const x of [-.5, .2, -.15, -.5]) {
+        const knot = [x, .4, 0]
+        const sheet = { ...banner, rows: [
+            [[-.2, 1.65, 0], [.65, 1.65, 0]],
+            [[-.1, .9, .06], [.65, .9, 0]],
+            [knot, [.65, .35, 0]],
+        ] }
+        const cord = { id: 'cord', kind: 'line', color: '#181818', radius: .018, visible: true,
+            points: [[-.9, .4, 0], knot] }
+        const { seen } = await render({ ...hanging, objects: [sheet, cord] })
+        assert.ok(seen.banner.directPixels > 4500 && seen.cord.directPixels > 100)
+        const joined = await page.evaluate(x => {
+            const surface = document.createElement('canvas')
+            surface.width = canvas.width
+            surface.height = canvas.height
+            const ctx = surface.getContext('2d')
+            ctx.drawImage(canvas, 0, 0)
+            const strip = ctx.getImageData(108 + 100*x - 4, 239, 8, 1).data
+            return strip.every((value, i) => i % 4 === 3 || value < 120)
+        }, x)
+        assert.ok(joined)
+    }
+})

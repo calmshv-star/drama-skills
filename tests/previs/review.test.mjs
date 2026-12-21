@@ -33,3 +33,12 @@ test('flag partial loss of fine props on selected frames and avoid repeat warnin
  assert.deepEqual(testAt(2,0),['missing'])
  assert.deepEqual(testAt(3,79),[])
 })
+
+test('warn about a persistent actor sliver at the frame edge but never a prop or a brief entry',()=>{
+ const plan={sets:[{id:'room',objects:[{id:'blue',kind:'actor'},{id:'hem',kind:'cloth'}]}]}
+ const stats={blue:actor(2800,0,.957),hem:actor(900,0,.955)}
+ const close={id:'slow',set:'room',frames:14}
+ const findings=Array.from({length:14},(_,f)=>reviewFrame(close,f,f===8?{}:stats,plan)).flat()
+ assert.deepEqual(collectRanges(findings),[{shot:'slow',kind:'edge',id:'blue',from:0,to:8}])
+ assert.deepEqual(reviewFrame(close,0,{blue:actor(20000,0,.74)},plan),[])
+})

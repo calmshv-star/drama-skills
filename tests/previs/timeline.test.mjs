@@ -224,3 +224,103 @@ test('visibility thresholds reference known objects and positive integral pixel 
     rejects(s=>{ s.shots[0].expect.minPixels=bad })
   }
 })
+
+function clothScene(rows, ...keys) {
+  const input = scene()
+  input.sets[0].objects.unshift({
+    id: 'cape', kind: 'cloth', color: '#823354', keys: [{ at: 0, rows }, ...keys],
+  })
+  input.shots[0].expect.minPixels = { cape: 5 }
+  return input
+}
+
+function grid(height, width) {
+  return Array.from({ length: height }, (_, i) =>
+    Array.from({ length: width }, (_, j) => [j, 0 - i, 0]))
+}
+
+test('cloth interpolates corresponding nodes across a cut and seeks without mutating keys', () => {
+  const start = grid(2, 3)
+  const end = [[[0,0,0], [1,0,1], [2,0,2]], [[-1,-1,0], [1,-2,1], [3,0,1]]]
+  const input = clothScene(start, { at: 8, rows: end, color: '#ffddee' }, { at: 9, visible: false })
+  input.sets[0].objects[0].keys[0].ease = 'linear'
+  const original = structuredClone(input)
+  const plan = JSON.parse(JSON.stringify(compile(input)))
+  const frame = f => sample(plan, f).objects[0]
+  const middle = {
+    id: 'cape', kind: 'cloth', visible: true, color: '#823354',
+    rows: [[[0,0,0], [1,0,.5], [2,0,1]], [[-.5,-1,0], [1,-1.5,.5], [2.5,-.5,.5]]],
+  }
+  assert.deepEqual(frame(4), middle)
+  assert.deepEqual(sample(plan, 4, 0).objects[0], middle)
+  assert.equal(frame(2).rows[1][1][2], .25)
+  assert.deepEqual(frame(9), { ...middle, rows: end, color: '#ffddee', visible: false })
+  frame(9).rows[0][0][0] = 999
+  frame(0).rows[1].pop()
+  assert.deepEqual(frame(8), { ...middle, rows: end, color: '#ffddee' })
+  assert.deepEqual(frame(4), middle)
+  assert.deepEqual(input, original)
+})
+
+test('cloth holds a pose, inherits rows on a color key and then eases smoothly', () => {
+  const start = grid(2, 2), folded = grid(2, 2)
+  folded[1][1] = [1, -.5, 1]
+  const input = clothScene(start, { at: 3, rows: folded }, { at: 4, color: '#ffffff' }, { at: 8, rows: start })
+  input.sets[0].objects[0].keys[0].ease = 'hold'
+  const plan = compile(input)
+  const corner = f => sample(plan, f).objects[0].rows[1][1]
+  assert.deepEqual(corner(2), [1, -1, 0])
+  assert.deepEqual(corner(3), corner(4))
+  assert.deepEqual(corner(5), [1, -.578125, .84375])
+})
+
+test('attached cloth deforms in local space before applying the actor base and yaw', () => {
+  const start = grid(2, 2), end = grid(2, 2)
+  end[1][1][2] = 2
+  const input = clothScene(start, { at: 8, rows: end })
+  const [cape, , actor] = input.sets[0].objects
+  cape.parent = actor.id
+  actor.keys[0].visible = false
+  actor.keys[0].p = [1, 1, 2]
+  actor.keys[1].p = [3, 3, 4]
+  const plan = compile(input)
+  const cloth = sample(plan, 4).objects[0]
+  assert.equal(cloth.visible, true)
+  assert.deepEqual(cloth.rows, [[[2,2,3], [2,2,2]], [[2,1,3], [3,1,2]]])
+  assert.deepEqual(sample(plan, 0).objects[0].rows[1][1], [2, 0, 2])
+})
+
+test('cloth accepts both grid limits and rejects malformed nodes and changing topology', () => {
+  for (const rows of [grid(2, 2), grid(20, 32)]) {
+    const plan = compile(clothScene(rows))
+    assert.deepEqual(sample(plan, 0).objects[0].rows, rows)
+  }
+  for (const rows of [undefined, null, [], grid(1, 2), grid(21, 2), grid(2, 1), grid(2, 33),
+    [null, []], Array(2), [Array(2), Array(2)], [grid(1, 2)[0], grid(1, 3)[0]]]) {
+    assert.throws(() => compile(clothScene(rows)), /cape.*rows/)
+  }
+  for (const p of [null, Array(3), [0, 1], [0, 1, 2, 3], [0, NaN, 0], [0, 0, Infinity], ['0', 0, 0]]) {
+    const bad = grid(2, 2)
+    bad[1][1] = p
+    assert.throws(() => compile(clothScene(bad)), /cape.*rows/)
+  }
+  for (const rows of [grid(3, 2), grid(2, 3), null]) {
+    assert.throws(() => compile(clothScene(grid(2, 2), { at: 1 }, { at: 2, rows })), /cape.*rows/)
+  }
+})
+
+test('cloth rejects foreign shape properties and non-actor parents', () => {
+  const add = patch => {
+    const input = clothScene(grid(2, 2))
+    Object.assign(input.sets[0].objects[0], patch)
+    return input
+  }
+  for (const patch of [{ size: [1,1,1] }, { radius: .1 }, { p: [0,0,0] }, { rows: grid(2,2) },
+    { parent: 'parcel' }, { parent: 'missing' }, { parent: 'cape' }]) {
+    assert.throws(() => compile(add(patch)), /cape/)
+  }
+  for (const patch of [{ points: grid(2, 2)[0] }, { p: [0,0,0] }, { yaw: 10 }, { visible: 1 },
+    { color: 'red' }, { ease: 'step' }, { row: grid(2, 2) }]) {
+    assert.throws(() => compile(clothScene(grid(2, 2), { at: 2, ...patch })), /cape/)
+  }
+})

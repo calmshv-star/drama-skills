@@ -1,10 +1,18 @@
 // These are review cues about projected pixels. Intentional deviations are valid.
-export function reviewFrame(shot, frame, stats) {
+export function reviewFrame(shot, frame, stats, plan) {
   const issues = new Map()
   const notes = (kind,id) => {
     issues.set(kind + '/' + id, {shot:shot.id,frame,kind,id})
   }
   const visible = id => (stats[id]?.pixels ?? 0) > 0
+  // A thin slice of a box may survive as a rigid costume border in generated video.
+  // Flag the composition for review without treating it as a continuity error.
+  const actors = plan?.sets.find(s => s.id === shot.set)?.objects ?? []
+  for (const {kind,id} of actors) {
+    if (kind !== 'actor' || !visible(id)) continue
+    const {x} = stats[id]
+    if (Math.min(x,1-x) < .05) notes('edge',id)
+  }
   const windows = (shot.checks ?? []).filter(c => frame >= c.from && frame < c.to)
   for (const rule of [shot.expect ?? {}, ...windows]) {
     for (const id of rule.visible ?? []) if (!visible(id)) notes('missing',id)
@@ -38,5 +46,5 @@ export function collectRanges(issues) {
     }
     open.to++
   }
-  return ranges
+  return ranges.filter(r=>r.kind!=='edge' || r.to-r.from>=6)
 }
